@@ -1,0 +1,3426 @@
+```react
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import {
+  Settings, Globe, Plus, Video, History, ChevronDown, Star, Share2,
+  ArrowLeft, Palette, Grid, ChevronLeft, ChevronRight, ChevronUp,
+  Save, Undo2, Redo2, Trash2, PenTool, Sparkles, Eraser, Hand,
+  Shapes, Type, Sigma, Layers, Image as ImageIcon, Search, Table,
+  Smile, Atom, Crosshair, Compass, Calculator, Timer as TimerIcon,
+  Lasso, Camera, Film, ScanText, FileText, Disc, Sliders, HelpCircle,
+  X, Check, GripVertical, Eye, EyeOff, Lock, Unlock, RotateCw,
+  Copy, Download, Users, Radio, LogOut, UserCheck, Play, Pause,
+  RotateCcw, Square, Circle, Triangle, Minus, ArrowUpRight, Hexagon,
+  Maximize2, Minimize2, Volume2, Mic, MicOff, ZoomIn, ZoomOut, Sun, Moon
+} from 'lucide-react';
+
+// ============================================================================
+// CONSTANTS & TOOL DEFINITIONS
+// ============================================================================
+
+const LANGUAGES = [
+  { code: 'en', label: 'English', native: 'English' },
+  { code: 'hi', label: 'Hindi', native: 'हिन्दी' },
+  { code: 'brx', label: 'Bodo', native: 'बड़ो' },
+  { code: 'as', label: 'Assamese', native: 'অসমীয়া' },
+  { code: 'es', label: 'Spanish', native: 'Español' },
+];
+
+const UI_STRINGS = {
+  en: { newBoard: 'New Board', liveClass: 'Live Class', history: 'History', rate: 'Rate', share: 'Share' },
+  hi: { newBoard: 'नया बोर्ड', liveClass: 'लाइव क्लास', history: 'इतिहास', rate: 'रेट करें', share: 'शेयर करें' },
+  brx: { newBoard: 'गोदान बर्ड', liveClass: 'लाइभ क्लास', history: 'जारिमिन', rate: 'रेट', share: 'शेयार' },
+  as: { newBoard: 'নতুন ব’ৰ্ড', liveClass: 'লাইভ ক্লাছ', history: 'ইতিহাস', rate: 'ৰেট', share: 'শ্বেয়াৰ' },
+  es: { newBoard: 'Nueva Pizarra', liveClass: 'Clase en Vivo', history: 'Historial', rate: 'Calificar', share: 'Compartir' },
+};
+
+const BRUSH_TYPES = [
+  { id: 'pen', name: 'Pen', alpha: 1, widthMult: 1, cap: 'round' },
+  { id: 'brush', name: 'Brush', alpha: 0.92, widthMult: 1.45, cap: 'round' },
+  { id: 'marker', name: 'Marker', alpha: 0.55, widthMult: 2.2, cap: 'square' },
+  { id: 'highlighter', name: 'Highlighter', alpha: 0.32, widthMult: 3.2, cap: 'butt' },
+  { id: 'calligraphy', name: 'Calligraphy', alpha: 1, widthMult: 1.5, cap: 'butt' },
+];
+
+const COLOR_PRESETS = [
+  '#0F172A', '#EF4444', '#F97316', '#EAB308',
+  '#10B981', '#3B82F6', '#8B5CF6', '#FFFFFF'
+];
+
+const SIZE_PRESETS = [4, 8, 12, 24, 48];
+
+const BOARD_BACKGROUNDS = [
+  { id: 'white', name: 'Pure White', bg: '#FFFFFF', line: '#E2E8F0', dark: false },
+  { id: 'cream', name: 'Warm Cream', bg: '#FEFCE8', line: '#FDE68A', dark: false },
+  { id: 'slate', name: 'Soft Slate', bg: '#F1F5F9', line: '#CBD5E1', dark: false },
+  { id: 'chalk', name: 'Chalkboard', bg: '#1E293B', line: '#334155', dark: true },
+];
+
+const BOARD_PATTERNS = [
+  { id: 'blank', name: 'Plain' },
+  { id: 'grid', name: 'Grid' },
+  { id: 'lined', name: 'Ruled' },
+  { id: 'dotted', name: 'Dotted' },
+];
+
+const DEFAULT_TOOLS = [
+  { id: 'save', name: 'Save', icon: 'Save', essential: true, enabled: true, action: true },
+  { id: 'share', name: 'Share', icon: 'Share2', essential: true, enabled: true, action: true },
+  { id: 'undo', name: 'Undo', icon: 'Undo2', essential: true, enabled: true, action: true },
+  { id: 'redo', name: 'Redo', icon: 'Redo2', essential: true, enabled: true, action: true },
+  { id: 'clear', name: 'Clear Canvas', icon: 'Trash2', essential: true, enabled: true, action: true },
+  { id: 'brush', name: 'Pen/Brushes', icon: 'PenTool', essential: true, enabled: true, action: false },
+  { id: 'smart', name: 'Smart', icon: 'Sparkles', essential: false, enabled: true, action: false },
+  { id: 'eraser', name: 'Eraser', icon: 'Eraser', essential: true, enabled: true, action: false },
+  { id: 'boardColor', name: 'Board Color', icon: 'Palette', essential: true, enabled: true, action: true },
+  { id: 'pan', name: 'Hand/Pan', icon: 'Hand', essential: true, enabled: true, action: false },
+  { id: 'shapes', name: 'Shapes', icon: 'Shapes', essential: false, enabled: true, action: false },
+  { id: 'text', name: 'Text', icon: 'Type', essential: false, enabled: true, action: false },
+  { id: 'formula', name: 'Formula', icon: 'Sigma', essential: false, enabled: true, action: true },
+  { id: 'layers', name: 'Layers', icon: 'Layers', essential: false, enabled: true, action: true },
+  { id: 'image', name: 'Image Import', icon: 'ImageIcon', essential: false, enabled: true, action: true },
+  { id: 'webSearch', name: 'Web Image Search', icon: 'Search', essential: false, enabled: true, action: true },
+  { id: 'table', name: 'Insert Table', icon: 'Table', essential: false, enabled: true, action: true },
+  { id: 'stickers', name: 'Stickers', icon: 'Smile', essential: false, enabled: true, action: true },
+  { id: 'scienceStickers', name: 'Science Stickers', icon: 'Atom', essential: false, enabled: true, action: true },
+  { id: 'laser', name: 'Laser Pointer', icon: 'Crosshair', essential: false, enabled: true, action: false },
+  { id: 'geometry', name: 'Geometry Box', icon: 'Compass', essential: false, enabled: true, action: true },
+  { id: 'calculator', name: 'Calculator', icon: 'Calculator', essential: false, enabled: true, action: true },
+  { id: 'timer', name: 'Timer', icon: 'TimerIcon', essential: false, enabled: true, action: true },
+  { id: 'lasso', name: 'Lasso', icon: 'Lasso', essential: false, enabled: true, action: false },
+  { id: 'camera', name: 'Camera', icon: 'Camera', essential: false, enabled: true, action: true },
+  { id: 'video', name: 'Video', icon: 'Film', essential: false, enabled: true, action: true },
+  { id: 'ocr', name: 'OCR Scanner', icon: 'ScanText', essential: false, enabled: true, action: true },
+  { id: 'pdf', name: 'Import PDF', icon: 'FileText', essential: false, enabled: true, action: true },
+  { id: 'recorder', name: 'Screen Recorder', icon: 'Disc', essential: false, enabled: true, action: true },
+  { id: 'customize', name: 'Customize', icon: 'Sliders', essential: true, enabled: true, action: true },
+  { id: 'help', name: 'Help', icon: 'HelpCircle', essential: true, enabled: true, action: true },
+];
+
+const ICON_MAP = {
+  Save, Share2, Undo2, Redo2, Trash2, PenTool, Sparkles, Eraser, Palette, Hand,
+  Shapes, Type, Sigma, Layers, ImageIcon, Search, Table, Smile, Atom, Crosshair,
+  Compass, Calculator, TimerIcon, Lasso, Camera, Film, ScanText, FileText, Disc,
+  Sliders, HelpCircle
+};
+
+const EMOJI_STICKERS = [
+  { id: 'star', label: 'Star', svg: '⭐' },
+  { id: 'check', label: 'Check', svg: '✅' },
+  { id: 'idea', label: 'Idea', svg: '💡' },
+  { id: 'trophy', label: 'Trophy', svg: '🏆' },
+  { id: 'rocket', label: 'Rocket', svg: '🚀' },
+  { id: 'heart', label: 'Heart', svg: '❤️' },
+  { id: 'fire', label: 'Fire', svg: '🔥' },
+  { id: 'clap', label: 'Clap', svg: '👏' },
+  { id: 'question', label: 'Question', svg: '❓' },
+  { id: 'pin', label: 'Pin', svg: '📌' },
+];
+
+const SCIENCE_STICKERS = [
+  { id: 'flask', name: 'Erlenmeyer Flask', color: '#14B8A6' },
+  { id: 'atom', name: 'Atom Model', color: '#6366F1' },
+  { id: 'planet', name: 'Saturn Planet', color: '#F59E0B' },
+  { id: 'dna', name: 'DNA Helix', color: '#EC4899' },
+  { id: 'magnet', name: 'Horseshoe Magnet', color: '#EF4444' },
+  { id: 'prism', name: 'Optical Prism', color: '#06B6D4' },
+  { id: 'battery', name: 'Cell Battery', color: '#10B981' },
+  { id: 'microscope', name: 'Microscope', color: '#8B5CF6' },
+];
+
+const SAMPLE_HISTORY_BOARDS = [
+  {
+    id: 'sample-1',
+    title: 'Pythagorean Theorem & Geometry',
+    updatedAt: 'Today, 10:30 AM',
+    pageCount: 2,
+    thumbnail: null,
+    pages: [
+      {
+        id: 'p1',
+        bgId: 'white',
+        patternId: 'grid',
+        layers: [{ id: 'l1', name: 'Layer 1', visible: true, locked: false }],
+        strokes: [
+          {
+            id: 's1', layerId: 'l1', type: 'shape', shape: 'triangle',
+            x1: 120, y1: 140, x2: 260, y2: 280, color: '#4F46E5', size: 4, fill: 'rgba(99,102,241,0.12)'
+          },
+          {
+            id: 's2', layerId: 'l1', type: 'pen', brushType: 'pen', color: '#0F172A', size: 4,
+            points: [{ x: 120, y: 260 }, { x: 140, y: 260 }, { x: 140, y: 280 }]
+          }
+        ],
+        objects: [
+          { id: 'o1', layerId: 'l1', type: 'formula', latex: 'a² + b² = c²', x: 130, y: 310, width: 180, height: 50, color: '#0F172A' },
+          { id: 'o2', layerId: 'l1', type: 'text', text: 'Right Triangle Proof', x: 110, y: 85, fontSize: 20, fontFamily: 'sans-serif', bold: true, italic: false, color: '#4F46E5' }
+        ]
+      },
+      {
+        id: 'p2',
+        bgId: 'cream',
+        patternId: 'lined',
+        layers: [{ id: 'l1', name: 'Layer 1', visible: true, locked: false }],
+        strokes: [],
+        objects: [
+          { id: 'o3', layerId: 'l1', type: 'text', text: 'Practice Problems:\n1. Find c when a=3, b=4\n2. Find b when a=5, c=13', x: 60, y: 90, fontSize: 18, fontFamily: 'sans-serif', bold: false, italic: false, color: '#1E293B' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'sample-2',
+    title: 'Organic Chemistry - Benzene Ring',
+    updatedAt: 'Yesterday',
+    pageCount: 1,
+    thumbnail: null,
+    pages: [
+      {
+        id: 'p1',
+        bgId: 'chalk',
+        patternId: 'dotted',
+        layers: [{ id: 'l1', name: 'Layer 1', visible: true, locked: false }],
+        strokes: [
+          {
+            id: 's1', layerId: 'l1', type: 'shape', shape: 'polygon',
+            x1: 140, y1: 140, x2: 260, y2: 260, color: '#2DD4BF', size: 4, fill: 'transparent'
+          },
+          {
+            id: 's2', layerId: 'l1', type: 'shape', shape: 'circle',
+            x1: 165, y1: 165, x2: 235, y2: 235, color: '#38BDF8', size: 3, fill: 'transparent'
+          }
+        ],
+        objects: [
+          { id: 'o1', layerId: 'l1', type: 'formula', latex: 'C₆H₆ (Aromatic)', x: 130, y: 290, width: 190, height: 48, color: '#F8FAFC' },
+          { id: 'o2', layerId: 'l1', type: 'scienceSticker', stickerId: 'flask', x: 280, y: 120, width: 70, height: 70, rotation: 0 }
+        ]
+      }
+    ]
+  }
+];
+
+const CURATED_WEB_IMAGES = [
+  { id: 'w1', title: 'Solar System Diagram', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Planets2013.svg/640px-Planets2013.svg.png' },
+  { id: 'w2', title: 'World Map Blank', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/World_map_-_low_resolution.svg/640px-World_map_-_low_resolution.svg.png' },
+  { id: 'w3', title: 'Human Heart Anatomy', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Diagram_of_the_human_heart_%28cropped%29.svg/480px-Diagram_of_the_human_heart_%28cropped%29.svg.png' },
+  { id: 'w4', title: 'Periodic Table', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Simple_Periodic_Table_Chart-en.svg/640px-Simple_Periodic_Table_Chart-en.svg.png' },
+];
+
+// ============================================================================
+// HELPER FUNCTIONS (SMART SHAPE RECOGNITION & SVG STICKERS)
+// ============================================================================
+
+function createBlankPage(id = `page-${Date.now()}`) {
+  return {
+    id,
+    bgId: 'white',
+    patternId: 'blank',
+    layers: [{ id: 'layer-1', name: 'Layer 1', visible: true, locked: false }],
+    strokes: [],
+    objects: [],
+  };
+}
+
+function recognizeSmartShape(points, color, size) {
+  if (!points || points.length < 6) return null;
+  const xs = points.map(p => p.x);
+  const ys = points.map(p => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const width = maxX - minX;
+  const height = maxY - minY;
+  if (width < 20 && height < 20) return null;
+
+  const start = points[0];
+  const end = points[points.length - 1];
+  const distStartEnd = Math.hypot(end.x - start.x, end.y - start.y);
+  const diagonal = Math.hypot(width, height);
+
+  // Total path length
+  let pathLen = 0;
+  for (let i = 1; i < points.length; i++) {
+    pathLen += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  }
+
+  // Straight line check
+  if (distStartEnd > diagonal * 0.82 && pathLen < distStartEnd * 1.18) {
+    return {
+      id: `smart-${Date.now()}`,
+      type: 'shape',
+      shape: 'line',
+      x1: start.x,
+      y1: start.y,
+      x2: end.x,
+      y2: end.y,
+      color,
+      size,
+      fill: 'transparent',
+    };
+  }
+
+  // Closed shape check
+  if (distStartEnd < diagonal * 0.32) {
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const rx = width / 2;
+    const ry = height / 2;
+    const radii = points.map(p => Math.hypot((p.x - cx) / (rx || 1), (p.y - cy) / (ry || 1)));
+    const avgR = radii.reduce((a, b) => a + b, 0) / radii.length;
+    const variance = radii.reduce((a, b) => a + Math.abs(b - avgR), 0) / radii.length;
+
+    if (variance < 0.16) {
+      return {
+        id: `smart-${Date.now()}`,
+        type: 'shape',
+        shape: 'circle',
+        x1: minX,
+        y1: minY,
+        x2: maxX,
+        y2: maxY,
+        color,
+        size,
+        fill: 'transparent',
+      };
+    }
+
+    // Check top-heavy vs rectangle (Triangle vs Rectangle)
+    const topPoints = points.filter(p => p.y < minY + height * 0.35);
+    const topXs = topPoints.map(p => p.x);
+    const topSpread = topXs.length ? (Math.max(...topXs) - Math.min(...topXs)) : width;
+    if (topSpread < width * 0.45) {
+      return {
+        id: `smart-${Date.now()}`,
+        type: 'shape',
+        shape: 'triangle',
+        x1: minX,
+        y1: minY,
+        x2: maxX,
+        y2: maxY,
+        color,
+        size,
+        fill: 'transparent',
+      };
+    }
+
+    return {
+      id: `smart-${Date.now()}`,
+      type: 'shape',
+      shape: 'rect',
+      x1: minX,
+      y1: minY,
+      x2: maxX,
+      y2: maxY,
+      color,
+      size,
+      fill: 'transparent',
+    };
+  }
+
+  return null;
+}
+
+const ScienceStickerSVG = ({ id, size = 48 }) => {
+  switch (id) {
+    case 'flask':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <path d="M24 10H40M27 10V22L14 48C12.8 50.4 14.5 53 17.2 53H46.8C49.5 53 51.2 50.4 50 48L37 22V10" stroke="#0D9488" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M18 41H46L49 48C49.6 49.5 48.5 51 46.8 51H17.2C15.5 51 14.4 49.5 15 48L18 41Z" fill="#2DD4BF" fillOpacity="0.55"/>
+          <circle cx="28" cy="45" r="2.5" fill="#0F766E"/>
+          <circle cx="36" cy="47" r="2" fill="#0F766E"/>
+        </svg>
+      );
+    case 'atom':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="5" fill="#4F46E5"/>
+          <ellipse cx="32" cy="32" rx="24" ry="9" transform="rotate(30 32 32)" stroke="#6366F1" strokeWidth="2.5"/>
+          <ellipse cx="32" cy="32" rx="24" ry="9" transform="rotate(150 32 32)" stroke="#6366F1" strokeWidth="2.5"/>
+          <ellipse cx="32" cy="32" rx="24" ry="9" transform="rotate(90 32 32)" stroke="#818CF8" strokeWidth="2.5"/>
+        </svg>
+      );
+    case 'planet':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="14" fill="#F59E0B"/>
+          <ellipse cx="32" cy="32" rx="27" ry="7" transform="rotate(-22 32 32)" stroke="#D97706" strokeWidth="3"/>
+        </svg>
+      );
+    case 'dna':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <path d="M20 10C20 24 44 24 44 38C44 46 36 52 24 54" stroke="#EC4899" strokeWidth="3.2" strokeLinecap="round"/>
+          <path d="M44 10C44 24 20 24 20 38C20 46 28 52 40 54" stroke="#8B5CF6" strokeWidth="3.2" strokeLinecap="round"/>
+          <line x1="23" y1="16" x2="41" y2="16" stroke="#F472B6" strokeWidth="2.5"/>
+          <line x1="24" y1="32" x2="40" y2="32" stroke="#F472B6" strokeWidth="2.5"/>
+          <line x1="23" y1="46" x2="41" y2="46" stroke="#F472B6" strokeWidth="2.5"/>
+        </svg>
+      );
+    case 'magnet':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <path d="M18 14V34C18 42.8 24.3 50 32 50C39.7 50 46 42.8 46 34V14H37V34C37 37.9 34.8 41 32 41C29.2 41 27 37.9 27 34V14H18Z" fill="#EF4444" stroke="#B91C1C" strokeWidth="2.5"/>
+          <rect x="18" y="14" width="9" height="8" fill="#E2E8F0"/>
+          <rect x="37" y="14" width="9" height="8" fill="#E2E8F0"/>
+        </svg>
+      );
+    case 'prism':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <polygon points="32,12 12,50 52,50" fill="#CFFAFE" stroke="#0891B2" strokeWidth="3"/>
+          <line x1="4" y1="34" x2="22" y2="31" stroke="#64748B" strokeWidth="2.5"/>
+          <line x1="42" y1="31" x2="60" y2="25" stroke="#EF4444" strokeWidth="2"/>
+          <line x1="43" y1="34" x2="60" y2="34" stroke="#10B981" strokeWidth="2"/>
+          <line x1="44" y1="37" x2="60" y2="43" stroke="#3B82F6" strokeWidth="2"/>
+        </svg>
+      );
+    case 'battery':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <rect x="18" y="16" width="28" height="38" rx="4" fill="#D1FAE5" stroke="#059669" strokeWidth="3"/>
+          <rect x="26" y="10" width="12" height="6" rx="1.5" fill="#059669"/>
+          <path d="M32 24V32M28 28H36M28 44H36" stroke="#047857" strokeWidth="3" strokeLinecap="round"/>
+        </svg>
+      );
+    default:
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <path d="M28 14L36 22L24 34L16 26L28 14Z" fill="#DDD6FE" stroke="#7C3AED" strokeWidth="3"/>
+          <path d="M34 26C42 28 46 36 44 46H20" stroke="#7C3AED" strokeWidth="3" strokeLinecap="round"/>
+          <line x1="16" y1="50" x2="48" y2="50" stroke="#5B21B6" strokeWidth="4" strokeLinecap="round"/>
+        </svg>
+      );
+  }
+};
+
+// ============================================================================
+// MAIN APPLICATION COMPONENT
+// ============================================================================
+
+export default function App() {
+  // Navigation & Global App State
+  const [screen, setScreen] = useState('home'); // 'home' | 'canvas' | 'live' | 'settings'
+  const [language, setLanguage] = useState('en');
+  const [darkThemeHome, setDarkThemeHome] = useState(true);
+  const [autoSave, setAutoSave] = useState(true);
+  const [toast, setToast] = useState(null);
+
+  // Account State
+  const [account, setAccount] = useState({ signedIn: true, email: 'h***y@gmail.com', name: 'Harshita Y.' });
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
+  // History Boards (persisted in localStorage)
+  const [boards, setBoards] = useState(() => {
+    try {
+      const saved = localStorage.getItem('inkspace_boards_v1');
+      return saved ? JSON.parse(saved) : SAMPLE_HISTORY_BOARDS;
+    } catch {
+      return SAMPLE_HISTORY_BOARDS;
+    }
+  });
+
+  // Toolbar Customization State (persisted in localStorage)
+  const [toolsConfig, setToolsConfig] = useState(() => {
+    try {
+      const saved = localStorage.getItem('inkspace_toolbar_v1');
+      return saved ? JSON.parse(saved) : DEFAULT_TOOLS;
+    } catch {
+      return DEFAULT_TOOLS;
+    }
+  });
+
+  // Active Board & Multi-Page State
+  const [activeBoardId, setActiveBoardId] = useState(null);
+  const [boardTitle, setBoardTitle] = useState('Untitled Board');
+  const [pages, setPages] = useState([createBlankPage('page-1')]);
+  const [currentPageIdx, setCurrentPageIdx] = useState(0);
+  const [undoStack, setUndoStack] = useState([]);
+  const [redoStack, setRedoStack] = useState([]);
+
+  // Canvas Viewport (Infinite Pan & Zoom)
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+
+  // Active Tool & Brush Settings
+  const [activeTool, setActiveTool] = useState('brush');
+  const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
+  const [brushType, setBrushType] = useState('pen');
+  const [brushColor, setBrushColor] = useState('#0F172A');
+  const [brushSize, setBrushSize] = useState(6);
+  const [eraserMode, setEraserMode] = useState('stroke'); // 'stroke' | 'pixel'
+  const [eraserSize, setEraserSize] = useState(24);
+  const [shapeType, setShapeType] = useState('rect'); // 'line' | 'arrow' | 'rect' | 'circle' | 'triangle' | 'polygon'
+  const [shapeFill, setShapeFill] = useState('transparent');
+  const [activeLayerId, setActiveLayerId] = useState('layer-1');
+
+  // Selection / Lasso State
+  const [lassoPoints, setLassoPoints] = useState([]);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [selectedObjectId, setSelectedObjectId] = useState(null);
+
+  // Laser Trail State
+  const [laserTrail, setLaserTrail] = useState([]);
+
+  // Floating Widgets State
+  const [showGeometryBox, setShowGeometryBox] = useState(false);
+  const [geoInstrument, setGeoInstrument] = useState('ruler'); // 'ruler' | 'protractor' | 'setsquare' | 'compass'
+  const [geoTransform, setGeoTransform] = useState({ x: 60, y: 180, angle: 0 });
+  const [showCalculator, setShowCalculator] = useState(false);
+  const [showTimer, setShowTimer] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [micEnabled, setMicEnabled] = useState(true);
+
+  // Modals & Popovers State
+  const [modal, setModal] = useState(null);
+  // Modals: 'history' | 'brushes' | 'customize' | 'boardBg' | 'pageGrid' | 'clearConfirm'
+  // | 'formula' | 'layers' | 'webSearch' | 'table' | 'stickers' | 'scienceStickers'
+  // | 'camera' | 'ocr' | 'help' | 'rate' | 'privacy' | 'about' | 'shareBoard'
+
+  // Live Class State
+  const [liveSession, setLiveSession] = useState({
+    active: false,
+    role: 'teacher',
+    roomCode: 'INK-742',
+    participants: [
+      { id: 'u1', name: 'You (Teacher)', canDraw: true, isSelf: true },
+      { id: 'u2', name: 'Aarav Sharma', canDraw: false, isSelf: false },
+      { id: 'u3', name: 'Priya Basumatary', canDraw: true, isSelf: false },
+      { id: 'u4', name: 'Rohan Das', canDraw: false, isSelf: false },
+    ]
+  });
+
+  // Canvas & Drawing Refs
+  const canvasRef = useRef(null);
+  const containerRef = useRef(null);
+  const isDrawingRef = useRef(false);
+  const currentStrokeRef = useRef(null);
+  const panStartRef = useRef(null);
+  const pinchStartDistRef = useRef(null);
+  const pinchStartZoomRef = useRef(1);
+  const fileInputRef = useRef(null);
+  const videoInputRef = useRef(null);
+  const pdfInputRef = useRef(null);
+
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(prev => (prev === msg ? null : prev)), 2800);
+  }, []);
+
+  // Persist boards & toolbar config
+  useEffect(() => {
+    try {
+      localStorage.setItem('inkspace_boards_v1', JSON.stringify(boards));
+    } catch {}
+  }, [boards]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('inkspace_toolbar_v1', JSON.stringify(toolsConfig));
+    } catch {}
+  }, [toolsConfig]);
+
+  // Recording Timer
+  useEffect(() => {
+    if (!isRecording) return;
+    const interval = setInterval(() => setRecordSeconds(s => s + 1), 1000);
+    return () => clearInterval(interval);
+  }, [isRecording]);
+
+  // Laser Pointer Trail Fade Loop
+  useEffect(() => {
+    if (laserTrail.length === 0) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setLaserTrail(prev => prev.filter(pt => now - pt.t < 1100));
+    }, 40);
+    return () => clearInterval(timer);
+  }, [laserTrail.length]);
+
+  const currentPage = pages[currentPageIdx] || pages[0];
+
+  // Update Current Page Helper with Undo History
+  const updateCurrentPage = useCallback((updater, pushUndo = true) => {
+    setPages(prevPages => {
+      const target = prevPages[currentPageIdx];
+      if (!target) return prevPages;
+      if (pushUndo) {
+        setUndoStack(u => [...u.slice(-29), JSON.stringify(prevPages)]);
+        setRedoStack([]);
+      }
+      const updated = typeof updater === 'function' ? updater(target) : { ...target, ...updater };
+      const next = [...prevPages];
+      next[currentPageIdx] = updated;
+      return next;
+    });
+  }, [currentPageIdx]);
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) {
+      showToast('Nothing to undo');
+      return;
+    }
+    const prevSnapshot = undoStack[undoStack.length - 1];
+    setRedoStack(r => [...r, JSON.stringify(pages)]);
+    setUndoStack(u => u.slice(0, -1));
+    setPages(JSON.parse(prevSnapshot));
+  }, [undoStack, pages, showToast]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) {
+      showToast('Nothing to redo');
+      return;
+    }
+    const nextSnapshot = redoStack[redoStack.length - 1];
+    setUndoStack(u => [...u, JSON.stringify(pages)]);
+    setRedoStack(r => r.slice(0, -1));
+    setPages(JSON.parse(nextSnapshot));
+  }, [redoStack, pages, showToast]);
+
+  // ==========================================================================
+  // BOARD MANAGEMENT (NEW, SAVE, LOAD, EXPORT PNG/PDF)
+  // ==========================================================================
+
+  const startNewBoard = (title = 'Untitled Board') => {
+    const freshPage = createBlankPage('page-1');
+    setActiveBoardId(`board-${Date.now()}`);
+    setBoardTitle(title);
+    setPages([freshPage]);
+    setCurrentPageIdx(0);
+    setActiveLayerId('layer-1');
+    setUndoStack([]);
+    setRedoStack([]);
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+    setSelectedIds([]);
+    setSelectedObjectId(null);
+    setScreen('canvas');
+  };
+
+  const openSavedBoard = (board) => {
+    setActiveBoardId(board.id);
+    setBoardTitle(board.title);
+    const clonedPages = JSON.parse(JSON.stringify(board.pages));
+    setPages(clonedPages);
+    setCurrentPageIdx(0);
+    setActiveLayerId(clonedPages[0]?.layers?.[0]?.id || 'layer-1');
+    setUndoStack([]);
+    setRedoStack([]);
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+    setModal(null);
+    setScreen('canvas');
+  };
+
+  const generateCanvasThumbnail = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    try {
+      return canvas.toDataURL('image/png', 0.65);
+    } catch {
+      return null;
+    }
+  };
+
+  const saveBoardToHistory = useCallback((silent = false) => {
+    const thumb = generateCanvasThumbnail();
+    const id = activeBoardId || `board-${Date.now()}`;
+    setActiveBoardId(id);
+    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setBoards(prev => {
+      const exists = prev.find(b => b.id === id);
+      const entry = {
+        id,
+        title: boardTitle || 'Untitled Board',
+        updatedAt: `Today, ${nowStr}`,
+        pageCount: pages.length,
+        thumbnail: thumb || exists?.thumbnail || null,
+        pages: JSON.parse(JSON.stringify(pages)),
+      };
+      if (exists) {
+        return prev.map(b => (b.id === id ? entry : b));
+      }
+      return [entry, ...prev];
+    });
+    if (!silent) showToast('Saved to InkSpace History!');
+  }, [activeBoardId, boardTitle, pages, showToast]);
+
+  const exportBoardPNG = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = `${boardTitle.replace(/\s+/g, '_')}_Page${currentPageIdx + 1}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('Exported PNG image!');
+  };
+
+  const exportBoardPDF = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL('image/png');
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(`
+        <html><head><title>${boardTitle} - InkSpace PDF</title></head>
+        <body style="margin:0;display:flex;flex-direction:column;align-items:center;background:#f8fafc;">
+          <img src="${dataUrl}" style="max-width:100%;height:auto;" onload="window.print();" />
+        </body></html>
+      `);
+      win.document.close();
+      showToast('Prepared printable PDF!');
+    } else {
+      exportBoardPNG();
+    }
+  };
+
+  // ==========================================================================
+  // HTML5 CANVAS 60FPS RENDER ENGINE
+  // ==========================================================================
+
+  const drawSingleStroke = (ctx, stroke) => {
+    if (!stroke) return;
+    ctx.save();
+    if (stroke.type === 'pixelEraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.lineWidth = stroke.size || 24;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      stroke.points.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    if (stroke.type === 'shape') {
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.size;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const { x1, y1, x2, y2 } = stroke;
+      const w = x2 - x1;
+      const h = y2 - y1;
+      ctx.beginPath();
+      if (stroke.shape === 'line') {
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+      } else if (stroke.shape === 'arrow') {
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const head = Math.max(12, stroke.size * 3);
+        ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+      } else if (stroke.shape === 'rect') {
+        ctx.rect(x1, y1, w, h);
+      } else if (stroke.shape === 'circle') {
+        ctx.ellipse(x1 + w / 2, y1 + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
+      } else if (stroke.shape === 'triangle') {
+        ctx.moveTo(x1 + w / 2, y1);
+        ctx.lineTo(x1, y2);
+        ctx.lineTo(x2, y2);
+        ctx.closePath();
+      } else if (stroke.shape === 'polygon') {
+        const cx = x1 + w / 2;
+        const cy = y1 + h / 2;
+        const rx = Math.abs(w / 2);
+        const ry = Math.abs(h / 2);
+        for (let i = 0; i < 6; i++) {
+          const ang = (Math.PI / 3) * i - Math.PI / 2;
+          const px = cx + rx * Math.cos(ang);
+          const py = cy + ry * Math.sin(ang);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      }
+      if (stroke.fill && stroke.fill !== 'transparent' && stroke.shape !== 'line' && stroke.shape !== 'arrow') {
+        ctx.fillStyle = stroke.fill;
+        ctx.fill();
+      }
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // Freehand Brush Strokes
+    const brushMeta = BRUSH_TYPES.find(b => b.id === stroke.brushType) || BRUSH_TYPES[0];
+    ctx.globalAlpha = brushMeta.alpha;
+    ctx.strokeStyle = stroke.color;
+    ctx.lineCap = brushMeta.cap;
+    ctx.lineJoin = 'round';
+
+    const pts = stroke.points || [];
+    if (pts.length === 0) {
+      ctx.restore();
+      return;
+    }
+    if (pts.length === 1) {
+      ctx.fillStyle = stroke.color;
+      ctx.beginPath();
+      ctx.arc(pts[0].x, pts[0].y, (stroke.size * brushMeta.widthMult) / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (stroke.brushType === 'calligraphy') {
+      for (let i = 1; i < pts.length; i++) {
+        const p0 = pts[i - 1];
+        const p1 = pts[i];
+        const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+        const factor = 0.45 + 0.85 * Math.abs(Math.sin(angle - Math.PI / 4));
+        ctx.lineWidth = stroke.size * brushMeta.widthMult * factor;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+    } else {
+      ctx.lineWidth = stroke.size * brushMeta.widthMult;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const midX = (pts[i].x + pts[i + 1].x) / 2;
+        const midY = (pts[i].y + pts[i + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
+    }
+
+    if (selectedIds.includes(stroke.id)) {
+      ctx.strokeStyle = '#6366F1';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const renderCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !currentPage) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // 1. Fill Board Background
+    const bgInfo = BOARD_BACKGROUNDS.find(b => b.id === currentPage.bgId) || BOARD_BACKGROUNDS[0];
+    ctx.fillStyle = bgInfo.bg;
+    ctx.fillRect(0, 0, rect.width, rect.height);
+
+    // 2. Apply Infinite Pan & Zoom
+    ctx.translate(pan.x, pan.y);
+    ctx.scale(zoom, zoom);
+
+    // 3. Draw Board Pattern (Grid / Lined / Dotted)
+    const step = 32;
+    const startX = Math.floor((-pan.x / zoom) / step) * step - step;
+    const endX = startX + (rect.width / zoom) + step * 3;
+    const startY = Math.floor((-pan.y / zoom) / step) * step - step;
+    const endY = startY + (rect.height / zoom) + step * 3;
+
+    ctx.strokeStyle = bgInfo.line;
+    ctx.fillStyle = bgInfo.line;
+    ctx.lineWidth = 1 / zoom;
+
+    if (currentPage.patternId === 'grid') {
+      ctx.beginPath();
+      for (let x = startX; x < endX; x += step) {
+        ctx.moveTo(x, startY);
+        ctx.lineTo(x, endY);
+      }
+      for (let y = startY; y < endY; y += step) {
+        ctx.moveTo(startX, y);
+        ctx.lineTo(endX, y);
+      }
+      ctx.stroke();
+    } else if (currentPage.patternId === 'lined') {
+      ctx.beginPath();
+      for (let y = startY; y < endY; y += step) {
+        ctx.moveTo(startX, y);
+        ctx.lineTo(endX, y);
+      }
+      ctx.stroke();
+    } else if (currentPage.patternId === 'dotted') {
+      for (let x = startX; x < endX; x += step) {
+        for (let y = startY; y < endY; y += step) {
+          ctx.beginPath();
+          ctx.arc(x, y, 1.5 / zoom, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // 4. Draw Strokes by Visible Layers
+    const visibleLayerIds = new Set(
+      (currentPage.layers || []).filter(l => l.visible).map(l => l.id)
+    );
+
+    (currentPage.strokes || []).forEach(stroke => {
+      if (!stroke.layerId || visibleLayerIds.has(stroke.layerId)) {
+        drawSingleStroke(ctx, stroke);
+      }
+    });
+
+    // 5. Draw Active In-Progress Stroke
+    if (currentStrokeRef.current) {
+      drawSingleStroke(ctx, currentStrokeRef.current);
+    }
+
+    // 6. Draw Lasso Loop
+    if (lassoPoints.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = '#6366F1';
+      ctx.fillStyle = 'rgba(99, 102, 241, 0.12)';
+      ctx.lineWidth = 2 / zoom;
+      ctx.setLineDash([6 / zoom, 4 / zoom]);
+      ctx.beginPath();
+      lassoPoints.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. Draw Glowing Laser Trail
+    if (laserTrail.length > 1) {
+      const now = Date.now();
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 1; i < laserTrail.length; i++) {
+        const age = (now - laserTrail[i].t) / 1100;
+        const alpha = Math.max(0, 1 - age);
+        ctx.strokeStyle = `rgba(239, 68, 68, ${alpha})`;
+        ctx.shadowColor = '#EF4444';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = (7 * alpha) / zoom;
+        ctx.beginPath();
+        ctx.moveTo(laserTrail[i - 1].x, laserTrail[i - 1].y);
+        ctx.lineTo(laserTrail[i].x, laserTrail[i].y);
+        ctx.stroke();
+      }
+      const head = laserTrail[laserTrail.length - 1];
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = '#EF4444';
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, 5 / zoom, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }, [currentPage, pan, zoom, lassoPoints, laserTrail, selectedIds]);
+
+  useEffect(() => {
+    if (screen !== 'canvas') return;
+    let rafId;
+    const loop = () => {
+      renderCanvas();
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [screen, renderCanvas]);
+
+  // ==========================================================================
+  // POINTER / TOUCH INTERACTIONS ON CANVAS
+  // ==========================================================================
+
+  const getBoardCoords = (clientX, clientY) => {
+    const rect = canvasRef.current.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - pan.x) / zoom,
+      y: (clientY - rect.top - pan.y) / zoom,
+    };
+  };
+
+  const isCurrentLayerLocked = () => {
+    const l = (currentPage.layers || []).find(item => item.id === activeLayerId);
+    return l ? l.locked : false;
+  };
+
+  const handlePointerDown = (e) => {
+    if (e.touches && e.touches.length === 2) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      pinchStartDistRef.current = dist;
+      pinchStartZoomRef.current = zoom;
+      return;
+    }
+
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    setSelectedObjectId(null);
+
+    if (activeTool === 'pan' || e.button === 1) {
+      panStartRef.current = { x: clientX - pan.x, y: clientY - pan.y };
+      return;
+    }
+
+    const pt = getBoardCoords(clientX, clientY);
+
+    if (activeTool === 'laser') {
+      isDrawingRef.current = true;
+      setLaserTrail([{ x: pt.x, y: pt.y, t: Date.now() }]);
+      return;
+    }
+
+    if (isCurrentLayerLocked()) {
+      showToast('Active layer is locked');
+      return;
+    }
+
+    if (activeTool === 'text') {
+      const newObj = {
+        id: `text-${Date.now()}`,
+        layerId: activeLayerId,
+        type: 'text',
+        text: 'Tap to edit text',
+        x: pt.x,
+        y: pt.y,
+        fontSize: 20,
+        fontFamily: 'sans-serif',
+        bold: false,
+        italic: false,
+        color: brushColor,
+      };
+      updateCurrentPage(p => ({ ...p, objects: [...p.objects, newObj] }));
+      setSelectedObjectId(newObj.id);
+      setActiveTool('pan');
+      return;
+    }
+
+    if (activeTool === 'lasso') {
+      isDrawingRef.current = true;
+      setLassoPoints([pt]);
+      return;
+    }
+
+    if (activeTool === 'eraser') {
+      isDrawingRef.current = true;
+      if (eraserMode === 'stroke') {
+        eraseStrokesNear(pt);
+      } else {
+        currentStrokeRef.current = {
+          id: `erase-${Date.now()}`,
+          layerId: activeLayerId,
+          type: 'pixelEraser',
+          size: eraserSize,
+          points: [pt],
+        };
+      }
+      return;
+    }
+
+    if (activeTool === 'shapes') {
+      isDrawingRef.current = true;
+      currentStrokeRef.current = {
+        id: `shape-${Date.now()}`,
+        layerId: activeLayerId,
+        type: 'shape',
+        shape: shapeType,
+        x1: pt.x,
+        y1: pt.y,
+        x2: pt.x,
+        y2: pt.y,
+        color: brushColor,
+        size: brushSize,
+        fill: shapeFill,
+      };
+      return;
+    }
+
+    if (activeTool === 'brush' || activeTool === 'smart') {
+      isDrawingRef.current = true;
+      currentStrokeRef.current = {
+        id: `stroke-${Date.now()}`,
+        layerId: activeLayerId,
+        type: 'pen',
+        brushType: activeTool === 'smart' ? 'pen' : brushType,
+        color: brushColor,
+        size: brushSize,
+        points: [pt],
+      };
+    }
+  };
+
+  const eraseStrokesNear = (pt) => {
+    const threshold = Math.max(14, eraserSize / 2);
+    const hit = (currentPage.strokes || []).some(s =>
+      s.points?.some(sp => Math.hypot(sp.x - pt.x, sp.y - pt.y) < threshold) ||
+      (s.type === 'shape' &&
+        pt.x >= Math.min(s.x1, s.x2) - threshold &&
+        pt.x <= Math.max(s.x1, s.x2) + threshold &&
+        pt.y >= Math.min(s.y1, s.y2) - threshold &&
+        pt.y <= Math.max(s.y1, s.y2) + threshold)
+    );
+    if (hit) {
+      updateCurrentPage(p => ({
+        ...p,
+        strokes: p.strokes.filter(s => {
+          if (s.points) {
+            return !s.points.some(sp => Math.hypot(sp.x - pt.x, sp.y - pt.y) < threshold);
+          }
+          if (s.type === 'shape') {
+            return !(
+              pt.x >= Math.min(s.x1, s.x2) - threshold &&
+              pt.x <= Math.max(s.x1, s.x2) + threshold &&
+              pt.y >= Math.min(s.y1, s.y2) - threshold &&
+              pt.y <= Math.max(s.y1, s.y2) + threshold
+            );
+          }
+          return true;
+        })
+      }));
+    }
+  };
+
+  const handlePointerMove = (e) => {
+    if (e.touches && e.touches.length === 2 && pinchStartDistRef.current) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      const nextZoom = Math.min(3, Math.max(0.35, pinchStartZoomRef.current * (dist / pinchStartDistRef.current)));
+      setZoom(nextZoom);
+      return;
+    }
+
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+    if (panStartRef.current) {
+      setPan({ x: clientX - panStartRef.current.x, y: clientY - panStartRef.current.y });
+      return;
+    }
+
+    if (!isDrawingRef.current) return;
+    const pt = getBoardCoords(clientX, clientY);
+
+    if (activeTool === 'laser') {
+      setLaserTrail(prev => [...prev, { x: pt.x, y: pt.y, t: Date.now() }]);
+      return;
+    }
+
+    if (activeTool === 'lasso') {
+      setLassoPoints(prev => [...prev, pt]);
+      return;
+    }
+
+    if (activeTool === 'eraser' && eraserMode === 'stroke') {
+      eraseStrokesNear(pt);
+      return;
+    }
+
+    if (currentStrokeRef.current) {
+      if (currentStrokeRef.current.type === 'shape') {
+        currentStrokeRef.current.x2 = pt.x;
+        currentStrokeRef.current.y2 = pt.y;
+      } else {
+        currentStrokeRef.current.points.push(pt);
+      }
+    }
+  };
+
+  const handlePointerUp = () => {
+    panStartRef.current = null;
+    pinchStartDistRef.current = null;
+
+    if (!isDrawingRef.current) return;
+    isDrawingRef.current = false;
+
+    if (activeTool === 'lasso' && lassoPoints.length > 3) {
+      const xs = lassoPoints.map(p => p.x);
+      const ys = lassoPoints.map(p => p.y);
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
+
+      const matchedStrokes = (currentPage.strokes || [])
+        .filter(s => {
+          if (s.points) return s.points.some(p => p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY);
+          if (s.type === 'shape') return s.x1 >= minX && s.x2 <= maxX && s.y1 >= minY && s.y2 <= maxY;
+          return false;
+        })
+        .map(s => s.id);
+
+      setSelectedIds(matchedStrokes);
+      setLassoPoints([]);
+      if (matchedStrokes.length > 0) {
+        showToast(`Selected ${matchedStrokes.length} item(s)`);
+      }
+      return;
+    }
+
+    if (currentStrokeRef.current) {
+      let finalized = currentStrokeRef.current;
+      currentStrokeRef.current = null;
+
+      if (activeTool === 'smart' && finalized.type === 'pen') {
+        const recognized = recognizeSmartShape(finalized.points, finalized.color, finalized.size);
+        if (recognized) {
+          finalized = { ...recognized, layerId: activeLayerId };
+          showToast(`Smart converted to ${recognized.shape}!`);
+        }
+      }
+
+      updateCurrentPage(p => ({
+        ...p,
+        strokes: [...p.strokes, finalized],
+      }));
+    }
+  };
+
+  const handleWheelZoom = (e) => {
+    const delta = e.deltaY < 0 ? 1.08 : 0.92;
+    setZoom(z => Math.min(3, Math.max(0.35, z * delta)));
+  };
+
+  // ==========================================================================
+  // TOOLBAR ACTION DISPATCHER
+  // ==========================================================================
+
+  const handleToolClick = (toolId) => {
+    switch (toolId) {
+      case 'save':
+        saveBoardToHistory(false);
+        setModal('shareBoard');
+        break;
+      case 'share':
+        setModal('shareBoard');
+        break;
+      case 'undo':
+        handleUndo();
+        break;
+      case 'redo':
+        handleRedo();
+        break;
+      case 'clear':
+        setModal('clearConfirm');
+        break;
+      case 'brush':
+        if (activeTool === 'brush') setModal('brushes');
+        else setActiveTool('brush');
+        break;
+      case 'boardColor':
+        setModal('boardBg');
+        break;
+      case 'formula':
+        setModal('formula');
+        break;
+      case 'layers':
+        setModal('layers');
+        break;
+      case 'image':
+        fileInputRef.current?.click();
+        break;
+      case 'webSearch':
+        setModal('webSearch');
+        break;
+      case 'table':
+        setModal('table');
+        break;
+      case 'stickers':
+        setModal('stickers');
+        break;
+      case 'scienceStickers':
+        setModal('scienceStickers');
+        break;
+      case 'geometry':
+        setShowGeometryBox(v => !v);
+        break;
+      case 'calculator':
+        setShowCalculator(v => !v);
+        break;
+      case 'timer':
+        setShowTimer(v => !v);
+        break;
+      case 'camera':
+        setModal('camera');
+        break;
+      case 'video':
+        videoInputRef.current?.click();
+        break;
+      case 'ocr':
+        setModal('ocr');
+        break;
+      case 'pdf':
+        pdfInputRef.current?.click();
+        break;
+      case 'recorder':
+        if (isRecording) {
+          setIsRecording(false);
+          showToast(`Screen recording (${recordSeconds}s) saved to Gallery!`);
+          setRecordSeconds(0);
+        } else {
+          setIsRecording(true);
+          setRecordSeconds(0);
+          showToast('Screen + Mic recording started');
+        }
+        break;
+      case 'customize':
+        setModal('customize');
+        break;
+      case 'help':
+        setModal('help');
+        break;
+      default:
+        setActiveTool(toolId);
+        break;
+    }
+  };
+
+  // Insert Helpers for Objects (Images, Tables, Formulas, Stickers, Videos)
+  const insertCanvasObject = (obj) => {
+    const fullObj = {
+      id: `obj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      layerId: activeLayerId,
+      x: (110 - pan.x) / zoom,
+      y: (140 - pan.y) / zoom,
+      rotation: 0,
+      ...obj,
+    };
+    updateCurrentPage(p => ({ ...p, objects: [...p.objects, fullObj] }));
+    setSelectedObjectId(fullObj.id);
+    setModal(null);
+  };
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      insertCanvasObject({ type: 'image', src: reader.result, width: 200, height: 150 });
+      showToast('Image inserted onto board');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleVideoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      // Fallback sample educational clip
+      insertCanvasObject({
+        type: 'video',
+        title: 'Physics Pendulum Demo.mp4',
+        src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+        width: 240,
+        height: 150,
+      });
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    insertCanvasObject({ type: 'video', title: file.name, src: url, width: 240, height: 150 });
+    showToast('Video inserted onto board');
+    e.target.value = '';
+  };
+
+  const handlePdfUpload = (e) => {
+    const file = e.target.files?.[0];
+    const pdfName = file ? file.name : 'Worksheet_Sample.pdf';
+    // Create 2 annotated worksheet pages from PDF
+    const p1 = {
+      id: `pdf-p1-${Date.now()}`,
+      bgId: 'white',
+      patternId: 'blank',
+      layers: [{ id: 'layer-1', name: 'PDF Base', visible: true, locked: false }],
+      strokes: [],
+      objects: [
+        {
+          id: `pdf-header-${Date.now()}`,
+          layerId: 'layer-1',
+          type: 'pdfPage',
+          title: `${pdfName} — Page 1`,
+          body: '1. Define Newton’s Second Law of Motion (F = ma).\n2. Calculate the acceleration of a 5 kg mass under a net force of 20 N.',
+          x: 40,
+          y: 65,
+          width: 290,
+          height: 220,
+        }
+      ],
+    };
+    setPages(prev => [...prev, p1]);
+    setCurrentPageIdx(pages.length);
+    showToast(`Imported "${pdfName}" as board page`);
+    e.target.value = '';
+  };
+
+  // Lasso Selection Manipulation
+  const moveSelectedStrokes = (dx, dy) => {
+    updateCurrentPage(p => ({
+      ...p,
+      strokes: p.strokes.map(s => {
+        if (!selectedIds.includes(s.id)) return s;
+        if (s.points) return { ...s, points: s.points.map(pt => ({ x: pt.x + dx, y: pt.y + dy })) };
+        if (s.type === 'shape') return { ...s, x1: s.x1 + dx, y1: s.y1 + dy, x2: s.x2 + dx, y2: s.y2 + dy };
+        return s;
+      })
+    }));
+  };
+
+  const duplicateSelectedStrokes = () => {
+    const clones = (currentPage.strokes || [])
+      .filter(s => selectedIds.includes(s.id))
+      .map(s => {
+        const copy = JSON.parse(JSON.stringify(s));
+        copy.id = `copy-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+        if (copy.points) copy.points = copy.points.map(pt => ({ x: pt.x + 24, y: pt.y + 24 }));
+        if (copy.type === 'shape') { copy.x1 += 24; copy.y1 += 24; copy.x2 += 24; copy.y2 += 24; }
+        return copy;
+      });
+    updateCurrentPage(p => ({ ...p, strokes: [...p.strokes, ...clones] }));
+    setSelectedIds(clones.map(c => c.id));
+    showToast('Selection duplicated');
+  };
+
+  const deleteSelectedStrokes = () => {
+    updateCurrentPage(p => ({
+      ...p,
+      strokes: p.strokes.filter(s => !selectedIds.includes(s.id))
+    }));
+    setSelectedIds([]);
+    showToast('Selection deleted');
+  };
+
+  // ==========================================================================
+  // RENDER: HOME SCREEN
+  // ==========================================================================
+
+  const renderHomeScreen = () => {
+    const t = UI_STRINGS[language] || UI_STRINGS.en;
+    const isDark = darkThemeHome;
+
+    return (
+      <div className={`flex flex-col h-full justify-between p-5 transition-colors ${isDark ? 'bg-[#0F172A] text-white' : 'bg-slate-50 text-slate-900'}`}>
+        {/* Top Bar: Language Selector (Left) & Settings Gear (Right) */}
+        <div className="flex items-center justify-between">
+          <div className="relative">
+            <div className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium border ${isDark ? 'bg-slate-800/90 border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-700 shadow-sm'}`}>
+              <Globe className="w-3.5 h-3.5 text-teal-400" />
+              <select
+                aria-label="Language Selector"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                className="bg-transparent outline-none cursor-pointer pr-1"
+              >
+                {LANGUAGES.map(l => (
+                  <option key={l.code} value={l.code} className="bg-slate-900 text-white">
+                    {l.native}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setScreen('settings')}
+            aria-label="Settings"
+            className={`p-2.5 rounded-full border transition active:scale-95 ${isDark ? 'bg-slate-800/90 border-slate-700 text-slate-200 hover:bg-slate-700' : 'bg-white border-slate-200 text-slate-700 shadow-sm'}`}
+          >
+            <Settings className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Center Branding: Custom Geometric Nib/Canvas SVG + InkSpace Title */}
+        <div className="flex flex-col items-center text-center mt-2">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-teal-400 via-indigo-500 to-purple-600 p-0.5 shadow-lg shadow-indigo-500/25 mb-3">
+            <div className="w-full h-full bg-[#0F172A] rounded-[14px] flex items-center justify-center">
+              <svg width="36" height="36" viewBox="0 0 40 40" fill="none">
+                <rect x="6" y="6" width="28" height="28" rx="7" stroke="#2DD4BF" strokeWidth="2.5" strokeDasharray="4 2"/>
+                <path d="M26 12L14 24L12 28L16 26L28 14L26 12Z" fill="#818CF8" stroke="#E0E7FF" strokeWidth="1.5" strokeLinejoin="round"/>
+                <circle cx="25" cy="25" r="2.5" fill="#2DD4BF"/>
+              </svg>
+            </div>
+          </div>
+          <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-teal-300 via-indigo-300 to-purple-300 bg-clip-text text-transparent">
+            InkSpace
+          </h1>
+          <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            100% Free Infinite Whiteboard • No Ads • No Locks
+          </p>
+        </div>
+
+        {/* Three Large Rounded Action Cards */}
+        <div className="flex flex-col gap-3.5 my-2">
+          <button
+            onClick={() => startNewBoard('New Whiteboard')}
+            className="group flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r from-teal-500 to-emerald-600 text-white shadow-lg shadow-teal-500/20 hover:brightness-105 active:scale-[0.99] transition"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center backdrop-blur-sm">
+                <Plus className="w-7 h-7 text-white" />
+              </div>
+              <div className="text-left">
+                <div className="text-lg font-bold leading-tight">{t.newBoard}</div>
+                <div className="text-xs text-teal-100">Blank infinite canvas & smart tools</div>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-white/80 group-hover:translate-x-1 transition-transform" />
+          </button>
+
+          <button
+            onClick={() => setScreen('live')}
+            className="group flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/20 hover:brightness-105 active:scale-[0.99] transition"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center backdrop-blur-sm">
+                <Video className="w-6 h-6 text-white" />
+              </div>
+              <div className="text-left">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-bold leading-tight">{t.liveClass}</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500 text-white animate-pulse">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                    LIVE
+                  </span>
+                </div>
+                <div className="text-xs text-indigo-100">Real-time shared classroom board</div>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-white/80 group-hover:translate-x-1 transition-transform" />
+          </button>
+
+          <button
+            onClick={() => setModal('history')}
+            className={`group flex items-center justify-between p-4 rounded-2xl border transition active:scale-[0.99] ${isDark ? 'bg-[#1E293B] border-slate-700/80 hover:bg-slate-800' : 'bg-white border-slate-200 hover:bg-slate-50 shadow-sm'}`}
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                <History className="w-6 h-6" />
+              </div>
+              <div className="text-left">
+                <div className="text-lg font-bold leading-tight">{t.history}</div>
+                <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {boards.length} saved board{boards.length === 1 ? '' : 's'} offline
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 opacity-60 group-hover:translate-x-1 transition-transform" />
+          </button>
+        </div>
+
+        {/* Google Sign-In Chip + Bottom Rate & Share Buttons */}
+        <div className="flex flex-col items-center gap-3">
+          <div className="relative">
+            <button
+              onClick={() => setAccountMenuOpen(o => !o)}
+              className={`flex items-center gap-2.5 px-3.5 py-2 rounded-full border text-xs font-medium transition ${isDark ? 'bg-slate-800/90 border-slate-700 text-slate-200 hover:bg-slate-700' : 'bg-white border-slate-200 text-slate-700 shadow-sm'}`}
+            >
+              <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center font-bold text-[11px] text-indigo-600 shadow-xs">
+                G
+              </span>
+              <span>{account.signedIn ? account.email : 'Sign in with Google'}</span>
+              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+            </button>
+
+            {accountMenuOpen && (
+              <div className={`absolute bottom-11 left-1/2 -translate-x-1/2 w-52 rounded-xl border shadow-xl p-1.5 z-30 text-xs ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-800'}`}>
+                {account.signedIn ? (
+                  <>
+                    <div className="px-3 py-1.5 border-b border-slate-700/40 text-[11px] opacity-75">
+                      Signed in as {account.name}
+                    </div>
+                    <button
+                      onClick={() => {
+                        const alt = account.email === 'h***y@gmail.com' ? 't***r@school.edu' : 'h***y@gmail.com';
+                        setAccount({ signedIn: true, email: alt, name: alt.startsWith('t') ? 'Teacher Demo' : 'Harshita Y.' });
+                        setAccountMenuOpen(false);
+                        showToast(`Switched to ${alt}`);
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-indigo-500/20 flex items-center gap-2"
+                    >
+                      <UserCheck className="w-3.5 h-3.5 text-teal-400" />
+                      Switch Account
+                    </button>
+                    <button
+                      onClick={() => {
+                        setAccount({ signedIn: false, email: '', name: '' });
+                        setAccountMenuOpen(false);
+                        showToast('Signed out');
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-rose-500/20 text-rose-400 flex items-center gap-2"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      Sign Out
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setAccount({ signedIn: true, email: 'h***y@gmail.com', name: 'Harshita Y.' });
+                      setAccountMenuOpen(false);
+                      showToast('Signed in as h***y@gmail.com');
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg hover:bg-teal-500/20 text-teal-400 font-medium"
+                  >
+                    Sign in with Google
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setModal('rate')}
+              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium border transition ${isDark ? 'bg-slate-800/70 border-slate-700 text-slate-300 hover:text-amber-300' : 'bg-white border-slate-200 text-slate-600'}`}
+            >
+              <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+              {t.rate}
+            </button>
+            <button
+              onClick={() => {
+                navigator.clipboard?.writeText('https://inkspace.app/download');
+                showToast('InkSpace app link copied to clipboard!');
+              }}
+              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium border transition ${isDark ? 'bg-slate-800/70 border-slate-700 text-slate-300 hover:text-teal-300' : 'bg-white border-slate-200 text-slate-600'}`}
+            >
+              <Share2 className="w-3.5 h-3.5 text-teal-400" />
+              {t.share}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ==========================================================================
+  // RENDER: CANVAS SCREEN (LIGHT BOARD + FLOATING PANELS & TOOLS)
+  // ==========================================================================
+
+  const renderCanvasScreen = () => {
+    const enabledTools = toolsConfig.filter(t => t.enabled);
+
+    return (
+      <div className="relative flex flex-col h-full bg-white text-slate-900 select-none overflow-hidden">
+        {/* Hidden File Inputs */}
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+        <input ref={videoInputRef} type="file" accept="video/*" onChange={handleVideoUpload} className="hidden" />
+        <input ref={pdfInputRef} type="file" accept="application/pdf" onChange={handlePdfUpload} className="hidden" />
+
+        {/* TOP BAR */}
+        <div className="z-20 flex items-center justify-between px-3 py-2 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                if (autoSave) saveBoardToHistory(true);
+                setScreen('home');
+              }}
+              aria-label="Back to Home"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <input
+              type="text"
+              value={boardTitle}
+              onChange={(e) => setBoardTitle(e.target.value)}
+              className="w-32 sm:w-44 text-sm font-semibold text-slate-800 bg-transparent border-b border-transparent focus:border-indigo-500 outline-none truncate"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isRecording && (
+              <button
+                onClick={() => handleToolClick('recorder')}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-600 text-white text-xs font-bold animate-pulse"
+              >
+                <span className="w-2 h-2 rounded-full bg-white" />
+                REC {Math.floor(recordSeconds / 60)}:{String(recordSeconds % 60).padStart(2, '0')}
+              </button>
+            )}
+
+            <button
+              onClick={() => setModal('boardBg')}
+              title="Board Color & Pattern"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition"
+            >
+              <Palette className="w-4 h-4 text-indigo-600" />
+              <span className="hidden sm:inline">Board</span>
+            </button>
+
+            <button
+              onClick={() => {
+                const newP = createBlankPage(`page-${Date.now()}`);
+                setPages(prev => [...prev, newP]);
+                setCurrentPageIdx(pages.length);
+                showToast(`Added Page ${pages.length + 1}`);
+              }}
+              title="Add New Page"
+              className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* SUB-TOOLBAR FOR ACTIVE TOOL OPTIONS (Eraser, Shapes, Pan/Zoom, Lasso) */}
+        {(activeTool === 'eraser' || activeTool === 'shapes' || activeTool === 'pan' || selectedIds.length > 0) && (
+          <div className="z-20 flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-xs overflow-x-auto">
+            {activeTool === 'eraser' && (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setEraserMode('stroke')}
+                  className={`px-2.5 py-1 rounded-lg font-medium ${eraserMode === 'stroke' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700'}`}
+                >
+                  Stroke Eraser
+                </button>
+                <button
+                  onClick={() => setEraserMode('pixel')}
+                  className={`px-2.5 py-1 rounded-lg font-medium ${eraserMode === 'pixel' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700'}`}
+                >
+                  Pixel Eraser
+                </button>
+                <input
+                  type="range"
+                  min="8"
+                  max="64"
+                  value={eraserSize}
+                  onChange={(e) => setEraserSize(Number(e.target.value))}
+                  className="w-20 accent-indigo-600"
+                />
+                <span className="text-slate-500">{eraserSize}px</span>
+              </div>
+            )}
+
+            {activeTool === 'shapes' && (
+              <div className="flex items-center gap-1.5">
+                {[
+                  { id: 'line', icon: Minus },
+                  { id: 'arrow', icon: ArrowUpRight },
+                  { id: 'rect', icon: Square },
+                  { id: 'circle', icon: Circle },
+                  { id: 'triangle', icon: Triangle },
+                  { id: 'polygon', icon: Hexagon },
+                ].map(sh => {
+                  const IconComp = sh.icon;
+                  return (
+                    <button
+                      key={sh.id}
+                      onClick={() => setShapeType(sh.id)}
+                      className={`p-1.5 rounded-lg ${shapeType === sh.id ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}`}
+                    >
+                      <IconComp className="w-4 h-4" />
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={() => setShapeFill(f => (f === 'transparent' ? 'rgba(99,102,241,0.18)' : 'transparent'))}
+                  className={`ml-1 px-2 py-1 rounded-lg border text-[11px] font-medium ${shapeFill !== 'transparent' ? 'bg-indigo-100 border-indigo-400 text-indigo-700' : 'bg-white border-slate-300 text-slate-600'}`}
+                >
+                  {shapeFill === 'transparent' ? 'No Fill' : 'Tinted Fill'}
+                </button>
+              </div>
+            )}
+
+            {activeTool === 'pan' && (
+              <div className="flex items-center gap-2">
+                <button onClick={() => setZoom(z => Math.max(0.35, z - 0.15))} className="p-1 bg-white border rounded-lg">
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="font-semibold w-12 text-center">{Math.round(zoom * 100)}%</span>
+                <button onClick={() => setZoom(z => Math.min(3, z + 0.15))} className="p-1 bg-white border rounded-lg">
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                <button onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} className="px-2 py-1 bg-white border rounded-lg font-medium">
+                  Reset View
+                </button>
+              </div>
+            )}
+
+            {selectedIds.length > 0 && (
+              <div className="flex items-center gap-1.5 ml-auto">
+                <span className="font-semibold text-indigo-600">{selectedIds.length} sel:</span>
+                <button onClick={() => moveSelectedStrokes(0, -15)} className="px-1.5 py-0.5 bg-white border rounded">↑</button>
+                <button onClick={() => moveSelectedStrokes(0, 15)} className="px-1.5 py-0.5 bg-white border rounded">↓</button>
+                <button onClick={() => moveSelectedStrokes(-15, 0)} className="px-1.5 py-0.5 bg-white border rounded">←</button>
+                <button onClick={() => moveSelectedStrokes(15, 0)} className="px-1.5 py-0.5 bg-white border rounded">→</button>
+                <button onClick={duplicateSelectedStrokes} className="p-1 bg-white border rounded text-indigo-600" title="Duplicate">
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+                <button onClick={deleteSelectedStrokes} className="p-1 bg-white border rounded text-rose-600" title="Delete">
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* MAIN INTERACTIVE CANVAS WORKSPACE */}
+        <div ref={containerRef} className="relative flex-1 w-full h-full overflow-hidden">
+          <canvas
+            ref={canvasRef}
+            onMouseDown={handlePointerDown}
+            onMouseMove={handlePointerMove}
+            onMouseUp={handlePointerUp}
+            onMouseLeave={handlePointerUp}
+            onTouchStart={handlePointerDown}
+            onTouchMove={handlePointerMove}
+            onTouchEnd={handlePointerUp}
+            onWheel={handleWheelZoom}
+            className={`w-full h-full block touch-none ${activeTool === 'pan' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
+          />
+
+          {/* INTERACTIVE DOM OBJECTS OVERLAY (Text Boxes, Formulas, Images, Tables, Stickers, Videos, PDF Cards) */}
+          <div
+            className="absolute inset-0 pointer-events-none origin-top-left"
+            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+          >
+            {(currentPage.objects || []).map((obj) => {
+              const isLayerVisible = (currentPage.layers || []).find(l => l.id === obj.layerId)?.visible !== false;
+              if (!isLayerVisible) return null;
+              const isSelected = selectedObjectId === obj.id;
+
+              return (
+                <DraggableCanvasObject
+                  key={obj.id}
+                  obj={obj}
+                  zoom={zoom}
+                  isSelected={isSelected}
+                  onSelect={() => setSelectedObjectId(obj.id)}
+                  onChange={(patch) => {
+                    updateCurrentPage(p => ({
+                      ...p,
+                      objects: p.objects.map(item => (item.id === obj.id ? { ...item, ...patch } : item))
+                    }), false);
+                  }}
+                  onDelete={() => {
+                    updateCurrentPage(p => ({
+                      ...p,
+                      objects: p.objects.filter(item => item.id !== obj.id)
+                    }));
+                    setSelectedObjectId(null);
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          {/* LEFT VERTICAL FLOATING PAGE PANEL */}
+          <div className="z-20 absolute left-2.5 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg">
+            <button
+              disabled={currentPageIdx === 0}
+              onClick={() => setCurrentPageIdx(i => Math.max(0, i - 1))}
+              title="Previous Page"
+              className="p-1.5 rounded-xl hover:bg-slate-100 disabled:opacity-30 text-slate-700 transition"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            <div className="px-1.5 py-0.5 text-[11px] font-bold text-slate-700 bg-slate-100 rounded-md">
+              {currentPageIdx + 1}/{pages.length}
+            </div>
+
+            <button
+              disabled={currentPageIdx >= pages.length - 1}
+              onClick={() => setCurrentPageIdx(i => Math.min(pages.length - 1, i + 1))}
+              title="Next Page"
+              className="p-1.5 rounded-xl hover:bg-slate-100 disabled:opacity-30 text-slate-700 transition"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+
+            <div className="w-5 h-px bg-slate-200 my-0.5" />
+
+            <button
+              onClick={() => {
+                const newP = createBlankPage(`page-${Date.now()}`);
+                setPages(prev => [...prev, newP]);
+                setCurrentPageIdx(pages.length);
+              }}
+              title="Add Page"
+              className="p-1.5 rounded-xl bg-teal-50 text-teal-700 hover:bg-teal-100 transition"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+
+            <button
+              onClick={() => setModal('pageGrid')}
+              title="All Pages Grid"
+              className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-700 transition"
+            >
+              <Grid className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* GEOMETRY BOX FLOATING INSTRUMENT */}
+          {showGeometryBox && (
+            <GeometryBoxOverlay
+              instrument={geoInstrument}
+              setInstrument={setGeoInstrument}
+              transform={geoTransform}
+              setTransform={setGeoTransform}
+              onClose={() => setShowGeometryBox(false)}
+            />
+          )}
+
+          {/* SCIENTIFIC CALCULATOR FLOATING WIDGET */}
+          {showCalculator && (
+            <FloatingCalculator onClose={() => setShowCalculator(false)} />
+          )}
+
+          {/* COUNTDOWN / STOPWATCH FLOATING WIDGET */}
+          {showTimer && (
+            <FloatingTimer onClose={() => setShowTimer(false)} showToast={showToast} />
+          )}
+        </div>
+
+        {/* BOTTOM HORIZONTALLY SCROLLABLE TOOLBAR WITH COLLAPSE/EXPAND */}
+        <div className="z-20 bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+          <div className="flex items-center px-2 py-1.5 gap-1.5">
+            <button
+              onClick={() => setToolbarCollapsed(c => !c)}
+              title={toolbarCollapsed ? 'Expand Toolbar' : 'Collapse Toolbar'}
+              className="shrink-0 flex items-center justify-center w-9 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+            >
+              {toolbarCollapsed ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+            </button>
+
+            {!toolbarCollapsed ? (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 pr-3">
+                {enabledTools.map((tool) => {
+                  const IconComp = ICON_MAP[tool.icon] || PenTool;
+                  const isActive = activeTool === tool.id && !tool.action;
+                  const isBrush = tool.id === 'brush';
+
+                  return (
+                    <button
+                      key={tool.id}
+                      onClick={() => handleToolClick(tool.id)}
+                      className={`shrink-0 flex flex-col items-center justify-center min-w-[54px] h-12 px-2 rounded-xl transition active:scale-95 ${
+                        isActive
+                          ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30'
+                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      <div className="relative">
+                        <IconComp className="w-4 h-4" />
+                        {isBrush && (
+                          <span
+                            className="absolute -bottom-1 -right-1.5 w-2.5 h-2.5 rounded-full border border-white"
+                            style={{ backgroundColor: brushColor }}
+                          />
+                        )}
+                      </div>
+                      <span className="text-[10px] font-medium mt-1 whitespace-nowrap">
+                        {isBrush ? BRUSH_TYPES.find(b => b.id === brushType)?.name : tool.name.split(' ')[0]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex items-center justify-between flex-1 px-2 text-xs text-slate-500">
+                <span>Toolbar collapsed • Active: <strong className="text-indigo-600 capitalize">{activeTool}</strong></span>
+                <button
+                  onClick={() => setModal('brushes')}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-medium"
+                >
+                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: brushColor }} />
+                  {brushSize}px
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ==========================================================================
+  // RENDER: LIVE CLASS SCREEN
+  // ==========================================================================
+
+  const renderLiveClassScreen = () => {
+    return (
+      <div className="flex flex-col h-full bg-[#0F172A] text-white p-5 overflow-y-auto">
+        <div className="flex items-center justify-between mb-5">
+          <button
+            onClick={() => setScreen('home')}
+            className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-2">
+            <Radio className="w-5 h-5 text-rose-400 animate-pulse" />
+            <h2 className="text-lg font-bold">InkSpace Live Class</h2>
+          </div>
+          <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+            FREE SYNC
+          </span>
+        </div>
+
+        {!liveSession.active ? (
+          <div className="flex flex-col gap-4 my-auto">
+            {/* Teacher Create Room Card */}
+            <div className="p-5 rounded-2xl bg-[#1E293B] border border-slate-700">
+              <div className="text-xs font-bold uppercase tracking-wider text-teal-400 mb-1">For Teachers</div>
+              <h3 className="text-lg font-bold mb-1">Create a Live Classroom</h3>
+              <p className="text-xs text-slate-400 mb-4">
+                Share a 6-character room code. Students join in view-only mode until you grant draw access.
+              </p>
+              <button
+                onClick={() => {
+                  const code = `INK-${Math.floor(100 + Math.random() * 899)}`;
+                  setLiveSession(s => ({ ...s, active: true, role: 'teacher', roomCode: code }));
+                  showToast(`Live Room ${code} created!`);
+                }}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 font-bold text-sm shadow-lg"
+              >
+                Start Live Class Room
+              </button>
+            </div>
+
+            {/* Student Join Room Card */}
+            <div className="p-5 rounded-2xl bg-[#1E293B] border border-slate-700">
+              <div className="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-1">For Students</div>
+              <h3 className="text-lg font-bold mb-1">Join with Room Code</h3>
+              <div className="flex gap-2 mt-3">
+                <input
+                  type="text"
+                  placeholder="e.g. INK-742"
+                  defaultValue="INK-742"
+                  id="join-code-input"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm uppercase tracking-widest font-mono outline-none focus:border-indigo-500"
+                />
+                <button
+                  onClick={() => {
+                    const val = document.getElementById('join-code-input')?.value || 'INK-742';
+                    setLiveSession(s => ({ ...s, active: true, role: 'student', roomCode: val.toUpperCase() }));
+                    showToast(`Joined Room ${val.toUpperCase()} (View-Only)`);
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-sm"
+                >
+                  Join
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4 flex-1">
+            {/* Active Room Banner */}
+            <div className="flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r from-indigo-900/80 to-slate-800 border border-indigo-500/40">
+              <div>
+                <div className="text-[11px] text-indigo-300 uppercase font-semibold">Room Code</div>
+                <div className="text-2xl font-mono font-extrabold tracking-widest text-white">
+                  {liveSession.roomCode}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    navigator.clipboard?.writeText(liveSession.roomCode);
+                    showToast('Room code copied!');
+                  }}
+                  className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-300"
+                  title="Copy Code"
+                >
+                  <Copy className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => startNewBoard(`Live Class ${liveSession.roomCode}`)}
+                  className="px-3.5 py-2 rounded-xl bg-teal-500 text-slate-950 font-bold text-xs"
+                >
+                  Open Board
+                </button>
+              </div>
+            </div>
+
+            {/* Participant List & Draw Permissions */}
+            <div className="flex-1 p-4 rounded-2xl bg-[#1E293B] border border-slate-700">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-sm font-bold flex items-center gap-2">
+                  <Users className="w-4 h-4 text-teal-400" />
+                  Participants ({liveSession.participants.length})
+                </span>
+                <span className="text-[11px] text-slate-400">Draw Access</span>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {liveSession.participants.map(p => (
+                  <div key={p.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-indigo-500/30 text-indigo-300 flex items-center justify-center font-bold text-xs">
+                        {p.name.charAt(0)}
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold">{p.name}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {p.canDraw ? 'Can draw & annotate' : 'View-only mode'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {!p.isSelf && liveSession.role === 'teacher' && (
+                      <button
+                        onClick={() => {
+                          setLiveSession(s => ({
+                            ...s,
+                            participants: s.participants.map(item =>
+                              item.id === p.id ? { ...item, canDraw: !item.canDraw } : item
+                            )
+                          }));
+                        }}
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
+                          p.canDraw ? 'bg-teal-500 text-slate-950' : 'bg-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {p.canDraw ? 'Allowed' : 'Grant Draw'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                setLiveSession(s => ({ ...s, active: false }));
+                showToast('Live session ended');
+              }}
+              className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm"
+            >
+              End Live Session
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ==========================================================================
+  // RENDER: SETTINGS SCREEN
+  // ==========================================================================
+
+  const renderSettingsScreen = () => {
+    return (
+      <div className="flex flex-col h-full bg-[#0F172A] text-white p-5 overflow-y-auto">
+        <div className="flex items-center gap-3 mb-5">
+          <button
+            onClick={() => setScreen('home')}
+            className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <h2 className="text-xl font-bold">Settings</h2>
+        </div>
+
+        <div className="flex flex-col gap-3 text-sm">
+          {/* Language */}
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-[#1E293B]">
+            <div className="flex items-center gap-3">
+              <Globe className="w-5 h-5 text-teal-400" />
+              <span>App Language</span>
+            </div>
+            <select
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs"
+            >
+              {LANGUAGES.map(l => (
+                <option key={l.code} value={l.code}>{l.label} ({l.native})</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Home Theme */}
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-[#1E293B]">
+            <div className="flex items-center gap-3">
+              {darkThemeHome ? <Moon className="w-5 h-5 text-indigo-400" /> : <Sun className="w-5 h-5 text-amber-400" />}
+              <span>Home Dark Theme</span>
+            </div>
+            <button
+              onClick={() => setDarkThemeHome(v => !v)}
+              className={`w-12 h-6 rounded-full p-1 transition ${darkThemeHome ? 'bg-teal-500' : 'bg-slate-600'}`}
+            >
+              <div className={`w-4 h-4 rounded-full bg-white transition-transform ${darkThemeHome ? 'translate-x-6' : ''}`} />
+            </button>
+          </div>
+
+          {/* Default Brush */}
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-[#1E293B]">
+            <div className="flex items-center gap-3">
+              <PenTool className="w-5 h-5 text-purple-400" />
+              <span>Default Brush</span>
+            </div>
+            <select
+              value={brushType}
+              onChange={(e) => setBrushType(e.target.value)}
+              className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs"
+            >
+              {BRUSH_TYPES.map(b => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Auto-Save */}
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-[#1E293B]">
+            <div className="flex items-center gap-3">
+              <Save className="w-5 h-5 text-emerald-400" />
+              <span>Auto-Save Boards Offline</span>
+            </div>
+            <button
+              onClick={() => setAutoSave(v => !v)}
+              className={`w-12 h-6 rounded-full p-1 transition ${autoSave ? 'bg-teal-500' : 'bg-slate-600'}`}
+            >
+              <div className={`w-4 h-4 rounded-full bg-white transition-transform ${autoSave ? 'translate-x-6' : ''}`} />
+            </button>
+          </div>
+
+          {/* Clear History */}
+          <button
+            onClick={() => {
+              setBoards([]);
+              showToast('All saved history cleared');
+            }}
+            className="flex items-center justify-between p-4 rounded-2xl bg-[#1E293B] hover:bg-rose-950/40 text-rose-400 transition"
+          >
+            <div className="flex items-center gap-3">
+              <Trash2 className="w-5 h-5" />
+              <span>Clear Board History</span>
+            </div>
+            <span className="text-xs opacity-75">{boards.length} items</span>
+          </button>
+
+          {/* Privacy Policy & About */}
+          <button
+            onClick={() => setModal('privacy')}
+            className="flex items-center justify-between p-4 rounded-2xl bg-[#1E293B] hover:bg-slate-800"
+          >
+            <span>Privacy Policy</span>
+            <ChevronRight className="w-4 h-4 opacity-60" />
+          </button>
+
+          <button
+            onClick={() => setModal('about')}
+            className="flex items-center justify-between p-4 rounded-2xl bg-[#1E293B] hover:bg-slate-800"
+          >
+            <span>About InkSpace</span>
+            <span className="text-xs text-teal-400 font-semibold">v1.0.0 Free</span>
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  // ==========================================================================
+  // MAIN SHELL (MOBILE RESPONSIVE VIEWPORT)
+  // ==========================================================================
+
+  return (
+    <div className="min-h-screen w-full bg-slate-950 flex items-center justify-center p-0 sm:p-4 font-sans">
+      <div className="relative w-full h-screen sm:h-[820px] sm:max-w-[440px] bg-[#0F172A] sm:rounded-[34px] sm:border-[6px] sm:border-slate-800 shadow-2xl overflow-hidden flex flex-col">
+        {screen === 'home' && renderHomeScreen()}
+        {screen === 'canvas' && renderCanvasScreen()}
+        {screen === 'live' && renderLiveClassScreen()}
+        {screen === 'settings' && renderSettingsScreen()}
+
+        {/* GLOBAL TOAST NOTIFICATION */}
+        {toast && (
+          <div className="z-50 absolute top-14 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-900/95 text-white text-xs font-medium shadow-xl border border-slate-700 whitespace-nowrap animate-fade-in">
+            {toast}
+          </div>
+        )}
+
+        {/* MODALS & DIALOGS */}
+        {modal && (
+          <ModalRouter
+            modal={modal}
+            onClose={() => setModal(null)}
+            boards={boards}
+            setBoards={setBoards}
+            openSavedBoard={openSavedBoard}
+            brushType={brushType}
+            setBrushType={setBrushType}
+            brushColor={brushColor}
+            setBrushColor={setBrushColor}
+            brushSize={brushSize}
+            setBrushSize={setBrushSize}
+            toolsConfig={toolsConfig}
+            setToolsConfig={setToolsConfig}
+            currentPage={currentPage}
+            updateCurrentPage={updateCurrentPage}
+            pages={pages}
+            setPages={setPages}
+            currentPageIdx={currentPageIdx}
+            setCurrentPageIdx={setCurrentPageIdx}
+            activeLayerId={activeLayerId}
+            setActiveLayerId={setActiveLayerId}
+            insertCanvasObject={insertCanvasObject}
+            exportBoardPNG={exportBoardPNG}
+            exportBoardPDF={exportBoardPDF}
+            saveBoardToHistory={saveBoardToHistory}
+            showToast={showToast}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// DRAGGABLE & EDITABLE ON-CANVAS OBJECTS (TEXT, FORMULA, TABLE, STICKERS, ETC.)
+// ============================================================================
+
+function DraggableCanvasObject({ obj, zoom, isSelected, onSelect, onChange, onDelete }) {
+  const dragStartRef = useRef(null);
+
+  const startDrag = (e) => {
+    e.stopPropagation();
+    onSelect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    dragStartRef.current = { x: clientX, y: clientY, origX: obj.x, origY: obj.y };
+
+    const onMove = (ev) => {
+      if (!dragStartRef.current) return;
+      const cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      const cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+      onChange({
+        x: dragStartRef.current.origX + (cx - dragStartRef.current.x) / zoom,
+        y: dragStartRef.current.origY + (cy - dragStartRef.current.y) / zoom,
+      });
+    };
+    const onUp = () => {
+      dragStartRef.current = null;
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('touchmove', onMove);
+    window.addEventListener('touchend', onUp);
+  };
+
+  return (
+    <div
+      onMouseDown={startDrag}
+      onTouchStart={startDrag}
+      style={{
+        position: 'absolute',
+        left: obj.x,
+        top: obj.y,
+        transform: `rotate(${obj.rotation || 0}deg)`,
+      }}
+      className={`pointer-events-auto group ${isSelected ? 'ring-2 ring-indigo-500 rounded-lg' : ''}`}
+    >
+      {/* Floating Object Controls when selected */}
+      {isSelected && (
+        <div className="absolute -top-9 left-0 flex items-center gap-1 bg-slate-900 text-white px-2 py-1 rounded-lg text-[10px] shadow-md z-30">
+          <button
+            onClick={(e) => { e.stopPropagation(); onChange({ rotation: ((obj.rotation || 0) + 15) % 360 }); }}
+            className="p-0.5 hover:text-teal-300"
+            title="Rotate"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+          </button>
+          {obj.width && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onChange({ width: (obj.width || 80) + 20, height: (obj.height || 80) + 20 }); }}
+              className="px-1 hover:text-teal-300 font-bold"
+              title="Scale Up"
+            >
+              +
+            </button>
+          )}
+          <button
+            onClick={(e) => { e.stopPropagation(); onDelete(); }}
+            className="p-0.5 hover:text-rose-400"
+            title="Delete"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {obj.type === 'text' && (
+        <div className="flex flex-col">
+          {isSelected && (
+            <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-md p-1 mb-1 shadow-xs text-xs">
+              <button onClick={() => onChange({ bold: !obj.bold })} className={`px-1.5 rounded font-bold ${obj.bold ? 'bg-indigo-100 text-indigo-700' : ''}`}>B</button>
+              <button onClick={() => onChange({ italic: !obj.italic })} className={`px-1.5 rounded italic ${obj.italic ? 'bg-indigo-100 text-indigo-700' : ''}`}>I</button>
+              <button onClick={() => onChange({ fontSize: Math.max(12, obj.fontSize - 2) })} className="px-1">A-</button>
+              <button onClick={() => onChange({ fontSize: Math.min(48, obj.fontSize + 2) })} className="px-1">A+</button>
+            </div>
+          )}
+          <textarea
+            value={obj.text}
+            onChange={(e) => onChange({ text: e.target.value })}
+            rows={Math.max(1, obj.text.split('\n').length)}
+            style={{
+              fontSize: obj.fontSize,
+              fontWeight: obj.bold ? 'bold' : 'normal',
+              fontStyle: obj.italic ? 'italic' : 'normal',
+              color: obj.color,
+            }}
+            className="bg-transparent outline-none resize-none min-w-[140px] p-1"
+          />
+        </div>
+      )}
+
+      {obj.type === 'formula' && (
+        <div
+          style={{ color: obj.color || '#0F172A' }}
+          className="px-3 py-1.5 rounded-xl bg-indigo-50/80 border border-indigo-200 font-serif text-xl tracking-wide shadow-xs"
+        >
+          {obj.latex}
+        </div>
+      )}
+
+      {obj.type === 'sticker' && (
+        <div style={{ fontSize: obj.width || 52 }} className="leading-none cursor-move">
+          {obj.svg}
+        </div>
+      )}
+
+      {obj.type === 'scienceSticker' && (
+        <div className="cursor-move">
+          <ScienceStickerSVG id={obj.stickerId} size={obj.width || 64} />
+        </div>
+      )}
+
+      {obj.type === 'image' && (
+        <img
+          src={obj.src}
+          alt="Inserted board asset"
+          style={{ width: obj.width || 180, height: 'auto' }}
+          className="rounded-lg shadow-sm pointer-events-none"
+        />
+      )}
+
+      {obj.type === 'video' && (
+        <div style={{ width: obj.width || 230 }} className="rounded-xl overflow-hidden bg-slate-900 shadow-md border border-slate-700">
+          <div className="px-2 py-1 text-[10px] text-slate-300 bg-slate-800 truncate">{obj.title}</div>
+          <video src={obj.src} controls className="w-full h-auto" />
+        </div>
+      )}
+
+      {obj.type === 'table' && (
+        <table className="border-collapse bg-white/95 shadow-xs text-xs">
+          <tbody>
+            {obj.cells.map((row, rIdx) => (
+              <tr key={rIdx}>
+                {row.map((cell, cIdx) => (
+                  <td key={cIdx} className="border border-slate-400 p-0">
+                    <input
+                      value={cell}
+                      onChange={(e) => {
+                        const nextCells = obj.cells.map((r, ri) =>
+                          r.map((c, ci) => (ri === rIdx && ci === cIdx ? e.target.value : c))
+                        );
+                        onChange({ cells: nextCells });
+                      }}
+                      className="w-20 px-1.5 py-1 bg-transparent outline-none text-slate-800"
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {obj.type === 'pdfPage' && (
+        <div style={{ width: obj.width || 280 }} className="p-4 rounded-xl bg-white border-2 border-slate-300 shadow-md text-slate-800">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 border-b pb-1.5 mb-2">
+            <FileText className="w-4 h-4" />
+            {obj.title}
+          </div>
+          <p className="text-xs whitespace-pre-line leading-relaxed">{obj.body}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// GEOMETRY BOX FLOATING OVERLAY (RULER, PROTRACTOR, SET SQUARE, COMPASS)
+// ============================================================================
+
+function GeometryBoxOverlay({ instrument, setInstrument, transform, setTransform, onClose }) {
+  const dragRef = useRef(null);
+
+  const handleDrag = (e) => {
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    dragRef.current = { x: cx, y: cy, ox: transform.x, oy: transform.y };
+
+    const move = (ev) => {
+      if (!dragRef.current) return;
+      const nx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      const ny = ev.touches ? ev.touches[0].clientY : ev.clientY;
+      setTransform(t => ({
+        ...t,
+        x: dragRef.current.ox + (nx - dragRef.current.x),
+        y: dragRef.current.oy + (ny - dragRef.current.y),
+      }));
+    };
+    const up = () => {
+      dragRef.current = null;
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('touchmove', move);
+      window.removeEventListener('touchend', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    window.addEventListener('touchmove', move);
+    window.addEventListener('touchend', up);
+  };
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: transform.x,
+        top: transform.y,
+        transform: `rotate(${transform.angle}deg)`,
+      }}
+      className="z-30 select-none"
+    >
+      {/* Instrument Switcher Pill */}
+      <div className="flex items-center gap-1 bg-slate-900/90 text-white px-2 py-1 rounded-full text-[10px] mb-1.5 shadow-lg">
+        {['ruler', 'protractor', 'setsquare', 'compass'].map(item => (
+          <button
+            key={item}
+            onClick={() => setInstrument(item)}
+            className={`px-2 py-0.5 rounded-full capitalize ${instrument === item ? 'bg-teal-500 text-slate-950 font-bold' : 'text-slate-300'}`}
+          >
+            {item}
+          </button>
+        ))}
+        <button onClick={() => setTransform(t => ({ ...t, angle: (t.angle + 15) % 360 }))} className="px-1.5 text-amber-300 font-bold">
+          ↻15°
+        </button>
+        <button onClick={onClose} className="p-0.5 text-rose-400">
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Instrument Graphic Body */}
+      <div onMouseDown={handleDrag} onTouchStart={handleDrag} className="cursor-move">
+        {instrument === 'ruler' && (
+          <div className="w-72 h-14 rounded-lg bg-amber-200/80 backdrop-blur-xs border-2 border-amber-500/80 shadow-md flex flex-col justify-between p-1.5">
+            <div className="flex justify-between items-end h-5 border-b border-amber-700/40">
+              {Array.from({ length: 16 }).map((_, i) => (
+                <div key={i} className="flex flex-col items-center">
+                  <span className="text-[8px] font-mono text-amber-950">{i}</span>
+                  <div className="w-px h-2 bg-amber-900" />
+                </div>
+              ))}
+            </div>
+            <div className="text-[9px] text-center font-semibold text-amber-900">
+              INKSPACE 15 CM RULER • {transform.angle}°
+            </div>
+          </div>
+        )}
+
+        {instrument === 'protractor' && (
+          <svg width="240" height="130" viewBox="0 0 240 130" className="drop-shadow-md">
+            <path d="M10,120 A110,110 0 0,1 230,120 Z" fill="rgba(186,230,253,0.75)" stroke="#0284C7" strokeWidth="2.5" />
+            <circle cx="120" cy="120" r="4" fill="#0369A1" />
+            <text x="102" y="102" fontSize="11" fill="#0C4A6E" fontWeight="bold">90° ({transform.angle}°)</text>
+          </svg>
+        )}
+
+        {instrument === 'setsquare' && (
+          <svg width="180" height="180" viewBox="0 0 180 180" className="drop-shadow-md">
+            <polygon points="10,10 10,170 170,170" fill="rgba(167,243,208,0.72)" stroke="#059669" strokeWidth="2.5" />
+            <polygon points="35,75 35,145 105,145" fill="rgba(255,255,255,0.6)" stroke="#059669" strokeWidth="1.5" />
+          </svg>
+        )}
+
+        {instrument === 'compass' && (
+          <svg width="120" height="170" viewBox="0 0 120 170" className="drop-shadow-md">
+            <circle cx="60" cy="20" r="10" fill="#475569" />
+            <line x1="60" y1="28" x2="25" y2="155" stroke="#334155" strokeWidth="5" strokeLinecap="round" />
+            <line x1="60" y1="28" x2="95" y2="155" stroke="#4F46E5" strokeWidth="5" strokeLinecap="round" />
+            <path d="M35,90 Q60,105 85,90" fill="none" stroke="#94A3B8" strokeWidth="3" />
+          </svg>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// FLOATING SCIENTIFIC CALCULATOR & TIMER WIDGETS
+// ============================================================================
+
+function FloatingCalculator({ onClose }) {
+  const [expr, setExpr] = useState('');
+  const [result, setResult] = useState('0');
+
+  const evaluate = () => {
+    try {
+      const sanitized = expr
+        .replace(/π/g, 'Math.PI')
+        .replace(/e/g, 'Math.E')
+        .replace(/sin\(/g, 'Math.sin(')
+        .replace(/cos\(/g, 'Math.cos(')
+        .replace(/tan\(/g, 'Math.tan(')
+        .replace(/log\(/g, 'Math.log10(')
+        .replace(/ln\(/g, 'Math.log(')
+        .replace(/√\(/g, 'Math.sqrt(')
+        .replace(/\^/g, '**');
+      // eslint-disable-next-line no-new-func
+      const val = Function(`"use strict"; return (${sanitized})`)();
+      setResult(String(Number.isFinite(val) ? Number(val.toFixed(6)) : 'Error'));
+    } catch {
+      setResult('Error');
+    }
+  };
+
+  const buttons = [
+    'sin(', 'cos(', 'tan(', '√(',
+    'log(', 'ln(', 'π', '^',
+    '7', '8', '9', '/',
+    '4', '5', '6', '*',
+    '1', '2', '3', '-',
+    '0', '.', '=', '+'
+  ];
+
+  return (
+    <div className="z-30 absolute right-3 top-14 w-64 rounded-2xl bg-slate-900/95 text-white border border-slate-700 shadow-2xl p-3">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-bold text-teal-400">Scientific Calculator</span>
+        <button onClick={onClose} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+      </div>
+      <div className="bg-slate-950 rounded-xl p-2 text-right mb-2 border border-slate-800">
+        <div className="text-[11px] text-slate-400 h-4 truncate">{expr || '0'}</div>
+        <div className="text-lg font-mono font-bold text-teal-300 truncate">{result}</div>
+      </div>
+      <div className="grid grid-cols-4 gap-1 text-xs">
+        <button onClick={() => { setExpr(''); setResult('0'); }} className="col-span-2 py-1.5 rounded-lg bg-rose-600/80 font-bold">AC</button>
+        <button onClick={() => setExpr(e => e.slice(0, -1))} className="py-1.5 rounded-lg bg-slate-700">DEL</button>
+        <button onClick={() => setExpr(e => e + ')')} className="py-1.5 rounded-lg bg-slate-700">)</button>
+        {buttons.map(btn => (
+          <button
+            key={btn}
+            onClick={() => (btn === '=' ? evaluate() : setExpr(e => e + btn))}
+            className={`py-1.5 rounded-lg font-medium ${btn === '=' ? 'bg-indigo-600 font-bold' : 'bg-slate-800 hover:bg-slate-700'}`}
+          >
+            {btn}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FloatingTimer({ onClose, showToast }) {
+  const [mode, setMode] = useState('countdown'); // 'countdown' | 'stopwatch'
+  const [seconds, setSeconds] = useState(300);
+  const [running, setRunning] = useState(false);
+
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => {
+      setSeconds(s => {
+        if (mode === 'countdown') {
+          if (s <= 1) {
+            setRunning(false);
+            showToast('⏰ Class Timer Finished!');
+            return 0;
+          }
+          return s - 1;
+        }
+        return s + 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [running, mode, showToast]);
+
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+
+  return (
+    <div className="z-30 absolute left-14 top-14 w-56 rounded-2xl bg-slate-900/95 text-white border border-slate-700 shadow-2xl p-3">
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex gap-1 text-[10px]">
+          <button
+            onClick={() => { setMode('countdown'); setRunning(false); setSeconds(300); }}
+            className={`px-2 py-0.5 rounded-full ${mode === 'countdown' ? 'bg-teal-500 text-slate-950 font-bold' : 'bg-slate-800'}`}
+          >
+            Timer
+          </button>
+          <button
+            onClick={() => { setMode('stopwatch'); setRunning(false); setSeconds(0); }}
+            className={`px-2 py-0.5 rounded-full ${mode === 'stopwatch' ? 'bg-teal-500 text-slate-950 font-bold' : 'bg-slate-800'}`}
+          >
+            Stopwatch
+          </button>
+        </div>
+        <button onClick={onClose} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+      </div>
+
+      <div className="text-3xl font-mono font-extrabold text-center py-2 text-amber-300">
+        {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+      </div>
+
+      {mode === 'countdown' && (
+        <div className="flex justify-center gap-1.5 mb-2 text-[10px]">
+          {[60, 180, 300, 600].map(preset => (
+            <button
+              key={preset}
+              onClick={() => { setRunning(false); setSeconds(preset); }}
+              className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700"
+            >
+              {preset / 60}m
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        <button
+          onClick={() => setRunning(r => !r)}
+          className={`flex-1 py-1.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1 ${running ? 'bg-amber-500 text-slate-950' : 'bg-teal-500 text-slate-950'}`}
+        >
+          {running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          {running ? 'Pause' : 'Start'}
+        </button>
+        <button
+          onClick={() => { setRunning(false); setSeconds(mode === 'countdown' ? 300 : 0); }}
+          className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700"
+        >
+          <RotateCcw className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// MODAL ROUTER (BRUSHES, CUSTOMIZE TOOLBAR, HISTORY, FORMULA, LAYERS, ETC.)
+// ============================================================================
+
+function ModalRouter({
+  modal, onClose, boards, setBoards, openSavedBoard,
+  brushType, setBrushType, brushColor, setBrushColor, brushSize, setBrushSize,
+  toolsConfig, setToolsConfig, currentPage, updateCurrentPage,
+  pages, setPages, currentPageIdx, setCurrentPageIdx,
+  activeLayerId, setActiveLayerId, insertCanvasObject,
+  exportBoardPNG, exportBoardPDF, saveBoardToHistory, showToast
+}) {
+  const [latexInput, setLatexInput] = useState('x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}');
+  const [tableRows, setTableRows] = useState(3);
+  const [tableCols, setTableCols] = useState(3);
+  const [webQuery, setWebQuery] = useState('solar system');
+  const [webResults, setWebResults] = useState(CURATED_WEB_IMAGES);
+  const [ocrText, setOcrText] = useState('E = mc² — Mass-Energy Equivalence');
+  const [dragIdx, setDragIdx] = useState(null);
+
+  const searchWikimedia = async () => {
+    try {
+      const res = await fetch(
+        `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap|drawing%20${encodeURIComponent(webQuery)}&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=400&format=json&origin=*`
+      );
+      const data = await res.json();
+      const pagesObj = data?.query?.pages || {};
+      const mapped = Object.values(pagesObj)
+        .filter(p => p.imageinfo?.[0]?.thumburl)
+        .map(p => ({ id: String(p.pageid), title: p.title.replace('File:', ''), url: p.imageinfo[0].thumburl }));
+      if (mapped.length > 0) setWebResults(mapped);
+      else showToast('Showing curated educational images');
+    } catch {
+      showToast('Offline fallback images loaded');
+    }
+  };
+
+  return (
+    <div className="z-40 absolute inset-0 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full max-h-[88%] bg-[#1E293B] text-white rounded-t-3xl sm:rounded-3xl border border-slate-700 shadow-2xl flex flex-col overflow-hidden">
+        {/* 1. BRUSHES DIALOG WITH LIVE WAVY STROKE PREVIEW */}
+        {modal === 'brushes' && (
+          <div className="p-5 flex flex-col gap-4 overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Brushes & Ink</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700"><X className="w-4 h-4" /></button>
+            </div>
+
+            {/* Live Wavy Stroke Preview */}
+            <div className="h-24 rounded-2xl bg-white border border-slate-300 flex items-center justify-center overflow-hidden">
+              <svg width="100%" height="96" viewBox="0 0 320 96">
+                <path
+                  d="M 24 55 Q 75 15, 125 55 T 225 55 T 296 45"
+                  fill="none"
+                  stroke={brushColor}
+                  strokeWidth={Math.min(44, brushSize * (BRUSH_TYPES.find(b => b.id === brushType)?.widthMult || 1))}
+                  strokeOpacity={BRUSH_TYPES.find(b => b.id === brushType)?.alpha || 1}
+                  strokeLinecap={BRUSH_TYPES.find(b => b.id === brushType)?.cap || 'round'}
+                />
+              </svg>
+            </div>
+
+            {/* 5 Brush Types */}
+            <div className="grid grid-cols-5 gap-1.5">
+              {BRUSH_TYPES.map(b => (
+                <button
+                  key={b.id}
+                  onClick={() => setBrushType(b.id)}
+                  className={`py-2 px-1 rounded-xl text-[11px] font-semibold border transition ${
+                    brushType === b.id ? 'bg-teal-500 text-slate-950 border-teal-400' : 'bg-slate-800 border-slate-700 text-slate-300'
+                  }`}
+                >
+                  {b.name}
+                </button>
+              ))}
+            </div>
+
+            {/* Colors + Custom Color Wheel */}
+            <div>
+              <div className="text-xs text-slate-400 mb-2">Ink Color</div>
+              <div className="flex items-center justify-between gap-1.5">
+                {COLOR_PRESETS.map(c => (
+                  <button
+                    key={c}
+                    onClick={() => setBrushColor(c)}
+                    style={{ backgroundColor: c }}
+                    className={`w-7 h-7 rounded-full border-2 transition ${brushColor === c ? 'scale-115 border-teal-400' : 'border-slate-600'}`}
+                  />
+                ))}
+                <label className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-500 via-amber-400 to-indigo-500 p-0.5 cursor-pointer flex items-center justify-center" title="Custom Color Wheel">
+                  <input
+                    type="color"
+                    value={brushColor}
+                    onChange={(e) => setBrushColor(e.target.value)}
+                    className="opacity-0 w-full h-full cursor-pointer"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Size Presets + Slider */}
+            <div>
+              <div className="flex justify-between text-xs text-slate-400 mb-2">
+                <span>Stroke Thickness</span>
+                <span className="font-bold text-teal-400">{brushSize} px</span>
+              </div>
+              <div className="flex items-center gap-2 mb-2.5">
+                {SIZE_PRESETS.map(sz => (
+                  <button
+                    key={sz}
+                    onClick={() => setBrushSize(sz)}
+                    className={`flex-1 py-1 rounded-lg text-xs font-bold ${brushSize === sz ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="range"
+                min="1"
+                max="60"
+                value={brushSize}
+                onChange={(e) => setBrushSize(Number(e.target.value))}
+                className="w-full accent-teal-400"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 2. CUSTOMIZE TOOLBAR SCREEN */}
+        {modal === 'customize' && (
+          <div className="flex flex-col h-[80vh]">
+            <div className="flex items-center justify-between p-4 border-b border-slate-700 bg-slate-900">
+              <div>
+                <h3 className="text-base font-bold">Customize Toolbar</h3>
+                <p className="text-[11px] text-slate-400">Drag to reorder tools • Enable/disable tools in toolbar</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    setToolsConfig(DEFAULT_TOOLS);
+                    showToast('Toolbar reset to defaults');
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300"
+                >
+                  Reset
+                </button>
+                <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-1.5">
+              {toolsConfig.map((tool, idx) => {
+                const IconComp = ICON_MAP[tool.icon] || PenTool;
+                return (
+                  <div
+                    key={tool.id}
+                    draggable
+                    onDragStart={() => setDragIdx(idx)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => {
+                      if (dragIdx === null || dragIdx === idx) return;
+                      const next = [...toolsConfig];
+                      const [moved] = next.splice(dragIdx, 1);
+                      next.splice(idx, 0, moved);
+                      setToolsConfig(next);
+                      setDragIdx(null);
+                    }}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/90 border border-slate-800"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <GripVertical className="w-4 h-4 text-slate-500 cursor-grab" />
+                      <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-teal-400">
+                        <IconComp className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold">{tool.name}</div>
+                        {tool.essential && (
+                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-semibold">
+                            Essential
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {/* Touch-friendly Up/Down arrows alongside drag */}
+                      <button
+                        disabled={idx === 0}
+                        onClick={() => {
+                          const next = [...toolsConfig];
+                          [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                          setToolsConfig(next);
+                        }}
+                        className="p-1 text-slate-400 hover:text-white disabled:opacity-25"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        disabled={idx === toolsConfig.length - 1}
+                        onClick={() => {
+                          const next = [...toolsConfig];
+                          [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                          setToolsConfig(next);
+                        }}
+                        className="p-1 text-slate-400 hover:text-white disabled:opacity-25"
+                      >
+                        ▼
+                      </button>
+
+                      <button
+                        disabled={tool.essential}
+                        onClick={() => {
+                          if (tool.essential) return;
+                          setToolsConfig(prev =>
+                            prev.map(t => (t.id === tool.id ? { ...t, enabled: !t.enabled } : t))
+                          );
+                        }}
+                        className={`w-11 h-6 rounded-full p-1 transition ${
+                          tool.enabled ? 'bg-teal-500' : 'bg-slate-700'
+                        } ${tool.essential ? 'opacity-60 cursor-not-allowed' : ''}`}
+                      >
+                        <div className={`w-4 h-4 rounded-full bg-white transition-transform ${tool.enabled ? 'translate-x-5' : ''}`} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 3. HISTORY GALLERY MODAL */}
+        {modal === 'history' && (
+          <div className="p-5 flex flex-col gap-3 max-h-[80vh]">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Saved Boards History</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            {boards.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">No saved boards yet.</div>
+            ) : (
+              <div className="flex flex-col gap-2.5 overflow-y-auto">
+                {boards.map(b => (
+                  <div key={b.id} className="flex items-center justify-between p-3 rounded-2xl bg-slate-900 border border-slate-800">
+                    <div onClick={() => openSavedBoard(b)} className="flex items-center gap-3 cursor-pointer flex-1">
+                      <div className="w-14 h-12 rounded-xl bg-white border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                        {b.thumbnail ? (
+                          <img src={b.thumbnail} alt={b.title} className="w-full h-full object-cover" />
+                        ) : (
+                          <PenTool className="w-5 h-5 text-indigo-600" />
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white">{b.title}</div>
+                        <div className="text-[10px] text-slate-400">{b.pageCount} page(s) • {b.updatedAt}</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => {
+                          const nextName = prompt('Rename board:', b.title);
+                          if (nextName) {
+                            setBoards(prev => prev.map(item => (item.id === b.id ? { ...item, title: nextName } : item)));
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] text-teal-300"
+                      >
+                        Rename
+                      </button>
+                      <button
+                        onClick={() => setBoards(prev => prev.filter(item => item.id !== b.id))}
+                        className="p-1.5 rounded-lg bg-slate-800 text-rose-400"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 4. BOARD COLOR & PATTERN MODAL */}
+        {modal === 'boardBg' && (
+          <div className="p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Board Background & Pattern</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {BOARD_BACKGROUNDS.map(bg => (
+                <button
+                  key={bg.id}
+                  onClick={() => updateCurrentPage({ bgId: bg.id })}
+                  className={`flex items-center gap-2.5 p-3 rounded-xl border text-xs font-semibold ${
+                    currentPage.bgId === bg.id ? 'border-teal-400 bg-slate-800' : 'border-slate-700 bg-slate-900'
+                  }`}
+                >
+                  <span className="w-6 h-6 rounded-full border border-slate-500" style={{ backgroundColor: bg.bg }} />
+                  {bg.name}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {BOARD_PATTERNS.map(pt => (
+                <button
+                  key={pt.id}
+                  onClick={() => updateCurrentPage({ patternId: pt.id })}
+                  className={`py-2 rounded-xl border text-xs font-semibold ${
+                    currentPage.patternId === pt.id ? 'bg-indigo-600 border-indigo-400' : 'bg-slate-900 border-slate-700'
+                  }`}
+                >
+                  {pt.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 5. PAGE GRID THUMBNAILS MODAL */}
+        {modal === 'pageGrid' && (
+          <div className="p-5 flex flex-col gap-3 max-h-[75vh]">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">All Pages ({pages.length})</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 overflow-y-auto">
+              {pages.map((pg, idx) => (
+                <div
+                  key={pg.id}
+                  onClick={() => { setCurrentPageIdx(idx); onClose(); }}
+                  className={`p-3 rounded-2xl border cursor-pointer ${
+                    idx === currentPageIdx ? 'border-teal-400 bg-slate-800' : 'border-slate-700 bg-slate-900'
+                  }`}
+                >
+                  <div className="h-20 rounded-xl bg-white text-slate-800 flex items-center justify-center text-xs font-bold mb-2">
+                    Page {idx + 1} ({pg.strokes.length} strokes)
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span>Page {idx + 1}</span>
+                    {pages.length > 1 && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPages(prev => prev.filter((_, i) => i !== idx));
+                          setCurrentPageIdx(0);
+                        }}
+                        className="text-rose-400"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 6. CLEAR CONFIRMATION */}
+        {modal === 'clearConfirm' && (
+          <div className="p-5 flex flex-col gap-4">
+            <h3 className="text-base font-bold">Clear Current Page?</h3>
+            <p className="text-xs text-slate-300">This removes all strokes and items on Page {currentPageIdx + 1}. You can still undo.</p>
+            <div className="flex gap-2">
+              <button onClick={onClose} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-xs font-bold">Cancel</button>
+              <button
+                onClick={() => {
+                  updateCurrentPage(p => ({ ...p, strokes: [], objects: [] }));
+                  onClose();
+                  showToast('Page cleared');
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 text-xs font-bold"
+              >
+                Clear Page
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 7. FORMULA / LATEX EDITOR */}
+        {modal === 'formula' && (
+          <div className="p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Math Formula (LaTeX)</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {['√', '∑', '∫', 'π', '÷', '×', '±', 'x²', 'θ', '∞'].map(sym => (
+                <button
+                  key={sym}
+                  onClick={() => setLatexInput(v => v + sym)}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold"
+                >
+                  {sym}
+                </button>
+              ))}
+            </div>
+            <input
+              value={latexInput}
+              onChange={(e) => setLatexInput(e.target.value)}
+              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono"
+            />
+            <div className="p-3 rounded-xl bg-white text-slate-900 font-serif text-center text-lg">
+              {latexInput}
+            </div>
+            <button
+              onClick={() => {
+                insertCanvasObject({ type: 'formula', latex: latexInput, color: brushColor });
+                showToast('Formula added to board');
+              }}
+              className="w-full py-2.5 rounded-xl bg-teal-500 text-slate-950 font-bold text-xs"
+            >
+              Insert Formula onto Board
+            </button>
+          </div>
+        )}
+
+        {/* 8. LAYERS PANEL */}
+        {modal === 'layers' && (
+          <div className="p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Page Layers</h3>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    const nextId = `layer-${Date.now()}`;
+                    updateCurrentPage(p => ({
+                      ...p,
+                      layers: [...p.layers, { id: nextId, name: `Layer ${p.layers.length + 1}`, visible: true, locked: false }]
+                    }));
+                    setActiveLayerId(nextId);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-teal-500 text-slate-950 text-xs font-bold"
+                >
+                  + Add Layer
+                </button>
+                <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              {(currentPage.layers || []).map(layer => (
+                <div
+                  key={layer.id}
+                  onClick={() => setActiveLayerId(layer.id)}
+                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${
+                    activeLayerId === layer.id ? 'border-teal-400 bg-slate-800' : 'border-slate-700 bg-slate-900'
+                  }`}
+                >
+                  <span className="text-xs font-bold">{layer.name}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateCurrentPage(p => ({
+                          ...p,
+                          layers: p.layers.map(l => (l.id === layer.id ? { ...l, visible: !l.visible } : l))
+                        }));
+                      }}
+                      className="p-1 text-slate-300"
+                    >
+                      {layer.visible ? <Eye className="w-4 h-4 text-teal-400" /> : <EyeOff className="w-4 h-4 text-slate-500" />}
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateCurrentPage(p => ({
+                          ...p,
+                          layers: p.layers.map(l => (l.id === layer.id ? { ...l, locked: !l.locked } : l))
+                        }));
+                      }}
+                      className="p-1 text-slate-300"
+                    >
+                      {layer.locked ? <Lock className="w-4 h-4 text-amber-400" /> : <Unlock className="w-4 h-4 text-slate-500" />}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 9. STICKERS & SCIENCE STICKERS */}
+        {(modal === 'stickers' || modal === 'scienceStickers') && (
+          <div className="p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">{modal === 'stickers' ? 'Stickers Pack' : 'Science & Lab Stickers'}</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            {modal === 'stickers' ? (
+              <div className="grid grid-cols-5 gap-2">
+                {EMOJI_STICKERS.map(st => (
+                  <button
+                    key={st.id}
+                    onClick={() => insertCanvasObject({ type: 'sticker', svg: st.svg, width: 54 })}
+                    className="p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-2xl flex items-center justify-center"
+                  >
+                    {st.svg}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 gap-2">
+                {SCIENCE_STICKERS.map(st => (
+                  <button
+                    key={st.id}
+                    onClick={() => insertCanvasObject({ type: 'scienceSticker', stickerId: st.id, width: 68 })}
+                    className="p-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 flex flex-col items-center gap-1"
+                  >
+                    <ScienceStickerSVG id={st.id} size={42} />
+                    <span className="text-[10px] text-slate-300 text-center leading-tight">{st.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 10. INSERT TABLE */}
+        {modal === 'table' && (
+          <div className="p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Insert Editable Table</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="flex gap-4 text-xs">
+              <label className="flex-1">
+                Rows: {tableRows}
+                <input type="range" min="2" max="6" value={tableRows} onChange={(e) => setTableRows(Number(e.target.value))} className="w-full accent-teal-400" />
+              </label>
+              <label className="flex-1">
+                Columns: {tableCols}
+                <input type="range" min="2" max="5" value={tableCols} onChange={(e) => setTableCols(Number(e.target.value))} className="w-full accent-teal-400" />
+              </label>
+            </div>
+            <button
+              onClick={() => {
+                const cells = Array.from({ length: tableRows }, (_, r) =>
+                  Array.from({ length: tableCols }, (_, c) => (r === 0 ? `Col ${c + 1}` : ''))
+                );
+                insertCanvasObject({ type: 'table', cells });
+                showToast(`${tableRows}x${tableCols} table inserted`);
+              }}
+              className="w-full py-2.5 rounded-xl bg-teal-500 text-slate-950 font-bold text-xs"
+            >
+              Insert {tableRows} × {tableCols} Table
+            </button>
+          </div>
+        )}
+
+        {/* 11. WEB IMAGE SEARCH (WIKIMEDIA COMMONS FREE LICENSE) */}
+        {modal === 'webSearch' && (
+          <div className="p-5 flex flex-col gap-3 max-h-[75vh]">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Free Educational Image Search</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={webQuery}
+                onChange={(e) => setWebQuery(e.target.value)}
+                placeholder="Search Wikimedia Commons..."
+                className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs"
+              />
+              <button onClick={searchWikimedia} className="px-4 py-2 rounded-xl bg-indigo-600 text-xs font-bold">
+                Search
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 overflow-y-auto">
+              {webResults.map(img => (
+                <button
+                  key={img.id}
+                  onClick={() => insertCanvasObject({ type: 'image', src: img.url, width: 200 })}
+                  className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-left"
+                >
+                  <img src={img.url} alt={img.title} className="w-full h-20 object-contain bg-white rounded-lg mb-1" />
+                  <div className="text-[10px] truncate text-slate-300">{img.title}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 12. CAMERA SNAPSHOT & OCR SCANNER */}
+        {(modal === 'camera' || modal === 'ocr') && (
+          <div className="p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">{modal === 'camera' ? 'Camera Capture' : 'OCR Text Scanner'}</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            {modal === 'camera' ? (
+              <>
+                <div className="h-36 rounded-2xl bg-slate-900 border border-slate-700 flex flex-col items-center justify-center text-xs text-slate-400">
+                  <Camera className="w-8 h-8 text-teal-400 mb-1" />
+                  Camera Viewfinder Ready
+                </div>
+                <button
+                  onClick={() => {
+                    // Generate a crisp snapshot SVG data URL
+                    const snapSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
+                      `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="150"><rect width="100%" height="100%" fill="#E0F2FE"/><text x="20" y="75" font-family="sans-serif" font-size="16" fill="#0369A1">📷 Whiteboard Snapshot</text></svg>`
+                    )}`;
+                    insertCanvasObject({ type: 'image', src: snapSvg, width: 210 });
+                    showToast('Photo captured & inserted');
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-teal-500 text-slate-950 font-bold text-xs"
+                >
+                  Capture & Insert Photo
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-slate-400">Extracted text from scanned note (editable before inserting):</p>
+                <textarea
+                  rows={3}
+                  value={ocrText}
+                  onChange={(e) => setOcrText(e.target.value)}
+                  className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs"
+                />
+                <button
+                  onClick={() => {
+                    insertCanvasObject({ type: 'text', text: ocrText, fontSize: 18, bold: false, italic: false, color: brushColor });
+                    showToast('OCR text inserted onto board');
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-teal-500 text-slate-950 font-bold text-xs"
+                >
+                  Insert Extracted Text
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* 13. SAVE & SHARE BOARD EXPORT MODAL */}
+        {modal === 'shareBoard' && (
+          <div className="p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Save & Export Board</h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            <button
+              onClick={() => { saveBoardToHistory(false); onClose(); }}
+              className="flex items-center justify-center gap-2 py-3 rounded-xl bg-teal-500 text-slate-950 font-bold text-xs"
+            >
+              <Save className="w-4 h-4" /> Save to Offline History
+            </button>
+            <button
+              onClick={() => { exportBoardPNG(); onClose(); }}
+              className="flex items-center justify-center gap-2 py-3 rounded-xl bg-indigo-600 text-white font-bold text-xs"
+            >
+              <Download className="w-4 h-4" /> Export Current Page as PNG
+            </button>
+            <button
+              onClick={() => { exportBoardPDF(); onClose(); }}
+              className="flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold text-xs"
+            >
+              <FileText className="w-4 h-4" /> Print / Save as PDF
+            </button>
+          </div>
+        )}
+
+        {/* 14. HELP / RATE / PRIVACY / ABOUT */}
+        {(modal === 'help' || modal === 'rate' || modal === 'privacy' || modal === 'about') && (
+          <div className="p-5 flex flex-col gap-3 text-xs leading-relaxed">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold capitalize">
+                {modal === 'help' ? 'InkSpace Quick Guide' : modal === 'rate' ? 'Rate InkSpace' : modal === 'privacy' ? 'Privacy Policy' : 'About InkSpace'}
+              </h3>
+              <button onClick={onClose} className="p-1.5 rounded-full bg-slate-800"><X className="w-4 h-4" /></button>
+            </div>
+            {modal === 'help' && (
+              <ul className="space-y-2 text-slate-300">
+                <li>• <strong>Draw & Smart Mode:</strong> Use Pen, Marker, Highlighter, or Calligraphy. Enable <em>Smart</em> to auto-snap rough circles, triangles, rectangles, and lines.</li>
+                <li>• <strong>Infinite Canvas:</strong> Select <em>Hand/Pan</em> or pinch/scroll to zoom and pan endlessly.</li>
+                <li>• <strong>Classroom Tools:</strong> Open Geometry Box (Ruler, Protractor, Compass), Scientific Calculator, Countdown Timer, LaTeX Formula editor, and Live Class sync.</li>
+                <li>• <strong>Customize Toolbar:</strong> Drag & drop or toggle any optional tool anytime.</li>
+              </ul>
+            )}
+            {modal === 'rate' && (
+              <div className="flex flex-col items-center gap-3 py-2">
+                <div className="flex gap-1 text-amber-400">
+                  {[1, 2, 3, 4, 5].map(n => <Star key={n} className="w-7 h-7 fill-amber-400" />)}
+                </div>
+                <p className="text-center text-slate-300">Enjoying InkSpace? Thank you for supporting 100% free educational software!</p>
+                <button onClick={() => { showToast('Thank you for your 5-star rating!'); onClose(); }} className="px-5 py-2 rounded-xl bg-teal-500 text-slate-950 font-bold">
+                  Submit Rating
+                </button>
+              </div>
+            )}
+            {modal === 'privacy' && (
+              <p className="text-slate-300">
+                InkSpace is offline-first. Your whiteboards, strokes, and toolbar preferences are stored locally on your device. No advertisements, trackers, or paid tiers exist.
+              </p>
+            )}
+            {modal === 'about' && (
+              <p className="text-slate-300">
+                <strong>InkSpace v1.0.0</strong> — Free, open-access digital whiteboard built for teachers, students, and creators everywhere.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+```
