@@ -1,0 +1,449 @@
+```react
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import {
+  Settings, Globe, Plus, Video, History, ChevronDown, Star, Share2,
+  ArrowLeft, Palette, Grid, ChevronLeft, ChevronRight, ChevronUp,
+  Save, Undo2, Redo2, Trash2, PenTool, Sparkles, Eraser, Hand,
+  Shapes, Type, Sigma, Layers, Image as ImageIcon, Search, Table,
+  Smile, Atom, Crosshair, Compass, Calculator, Timer as TimerIcon,
+  Lasso, Camera, Film, ScanText, FileText, Disc, Sliders, HelpCircle,
+  X, Check, GripVertical, Eye, EyeOff, Lock, Unlock, RotateCw,
+  Copy, Download, Users, Radio, LogOut, UserCheck, Play, Pause,
+  RotateCcw, Square, Circle, Triangle, Minus, ArrowUpRight, Hexagon,
+  Maximize2, Minimize2, Volume2, Mic, MicOff, ZoomIn, ZoomOut, Sun, Moon
+} from 'lucide-react';
+
+// ============================================================================
+// CONSTANTS & TOOL DEFINITIONS
+// ============================================================================
+
+const LANGUAGES = [
+  { code: 'en', label: 'English', native: 'English' },
+  { code: 'hi', label: 'Hindi', native: 'हिन्दी' },
+  { code: 'brx', label: 'Bodo', native: 'बड़ो' },
+  { code: 'as', label: 'Assamese', native: 'অসমীয়া' },
+  { code: 'es', label: 'Spanish', native: 'Español' },
+];
+
+const UI_STRINGS = {
+  en: { newBoard: 'New Board', liveClass: 'Live Class', history: 'History', rate: 'Rate', share: 'Share' },
+  hi: { newBoard: 'नया बोर्ड', liveClass: 'लाइव क्लास', history: 'इतिहास', rate: 'रेट करें', share: 'शेयर करें' },
+  brx: { newBoard: 'गोदान बर्ड', liveClass: 'लाइभ क्लास', history: 'जारिमिन', rate: 'रेट', share: 'शेयार' },
+  as: { newBoard: 'নতুন ব’ৰ্ড', liveClass: 'লাইভ ক্লাছ', history: 'ইতিহাস', rate: 'ৰেট', share: 'শ্বেয়াৰ' },
+  es: { newBoard: 'Nueva Pizarra', liveClass: 'Clase en Vivo', history: 'Historial', rate: 'Calificar', share: 'Compartir' },
+};
+
+const BRUSH_TYPES = [
+  { id: 'pen', name: 'Pen', alpha: 1, widthMult: 1, cap: 'round' },
+  { id: 'brush', name: 'Brush', alpha: 0.92, widthMult: 1.45, cap: 'round' },
+  { id: 'marker', name: 'Marker', alpha: 0.55, widthMult: 2.2, cap: 'square' },
+  { id: 'highlighter', name: 'Highlighter', alpha: 0.32, widthMult: 3.2, cap: 'butt' },
+  { id: 'calligraphy', name: 'Calligraphy', alpha: 1, widthMult: 1.5, cap: 'butt' },
+];
+
+const COLOR_PRESETS = [
+  '#0F172A', '#EF4444', '#F97316', '#EAB308',
+  '#10B981', '#3B82F6', '#8B5CF6', '#FFFFFF'
+];
+
+const SIZE_PRESETS = [4, 8, 12, 24, 48];
+
+const BOARD_BACKGROUNDS = [
+  { id: 'white', name: 'Pure White', bg: '#FFFFFF', line: '#E2E8F0', dark: false },
+  { id: 'cream', name: 'Warm Cream', bg: '#FEFCE8', line: '#FDE68A', dark: false },
+  { id: 'slate', name: 'Soft Slate', bg: '#F1F5F9', line: '#CBD5E1', dark: false },
+  { id: 'chalk', name: 'Chalkboard', bg: '#1E293B', line: '#334155', dark: true },
+];
+
+const BOARD_PATTERNS = [
+  { id: 'blank', name: 'Plain' },
+  { id: 'grid', name: 'Grid' },
+  { id: 'lined', name: 'Ruled' },
+  { id: 'dotted', name: 'Dotted' },
+];
+
+const DEFAULT_TOOLS = [
+  { id: 'save', name: 'Save', icon: 'Save', essential: true, enabled: true, action: true },
+  { id: 'share', name: 'Share', icon: 'Share2', essential: true, enabled: true, action: true },
+  { id: 'undo', name: 'Undo', icon: 'Undo2', essential: true, enabled: true, action: true },
+  { id: 'redo', name: 'Redo', icon: 'Redo2', essential: true, enabled: true, action: true },
+  { id: 'clear', name: 'Clear Canvas', icon: 'Trash2', essential: true, enabled: true, action: true },
+  { id: 'brush', name: 'Pen/Brushes', icon: 'PenTool', essential: true, enabled: true, action: false },
+  { id: 'smart', name: 'Smart', icon: 'Sparkles', essential: false, enabled: true, action: false },
+  { id: 'eraser', name: 'Eraser', icon: 'Eraser', essential: true, enabled: true, action: false },
+  { id: 'boardColor', name: 'Board Color', icon: 'Palette', essential: true, enabled: true, action: true },
+  { id: 'pan', name: 'Hand/Pan', icon: 'Hand', essential: true, enabled: true, action: false },
+  { id: 'shapes', name: 'Shapes', icon: 'Shapes', essential: false, enabled: true, action: false },
+  { id: 'text', name: 'Text', icon: 'Type', essential: false, enabled: true, action: false },
+  { id: 'formula', name: 'Formula', icon: 'Sigma', essential: false, enabled: true, action: true },
+  { id: 'layers', name: 'Layers', icon: 'Layers', essential: false, enabled: true, action: true },
+  { id: 'image', name: 'Image Import', icon: 'ImageIcon', essential: false, enabled: true, action: true },
+  { id: 'webSearch', name: 'Web Image Search', icon: 'Search', essential: false, enabled: true, action: true },
+  { id: 'table', name: 'Insert Table', icon: 'Table', essential: false, enabled: true, action: true },
+  { id: 'stickers', name: 'Stickers', icon: 'Smile', essential: false, enabled: true, action: true },
+  { id: 'scienceStickers', name: 'Science Stickers', icon: 'Atom', essential: false, enabled: true, action: true },
+  { id: 'laser', name: 'Laser Pointer', icon: 'Crosshair', essential: false, enabled: true, action: false },
+  { id: 'geometry', name: 'Geometry Box', icon: 'Compass', essential: false, enabled: true, action: true },
+  { id: 'calculator', name: 'Calculator', icon: 'Calculator', essential: false, enabled: true, action: true },
+  { id: 'timer', name: 'Timer', icon: 'TimerIcon', essential: false, enabled: true, action: true },
+  { id: 'lasso', name: 'Lasso', icon: 'Lasso', essential: false, enabled: true, action: false },
+  { id: 'camera', name: 'Camera', icon: 'Camera', essential: false, enabled: true, action: true },
+  { id: 'video', name: 'Video', icon: 'Film', essential: false, enabled: true, action: true },
+  { id: 'ocr', name: 'OCR Scanner', icon: 'ScanText', essential: false, enabled: true, action: true },
+  { id: 'pdf', name: 'Import PDF', icon: 'FileText', essential: false, enabled: true, action: true },
+  { id: 'recorder', name: 'Screen Recorder', icon: 'Disc', essential: false, enabled: true, action: true },
+  { id: 'customize', name: 'Customize', icon: 'Sliders', essential: true, enabled: true, action: true },
+  { id: 'help', name: 'Help', icon: 'HelpCircle', essential: true, enabled: true, action: true },
+];
+
+const ICON_MAP = {
+  Save, Share2, Undo2, Redo2, Trash2, PenTool, Sparkles, Eraser, Palette, Hand,
+  Shapes, Type, Sigma, Layers, ImageIcon, Search, Table, Smile, Atom, Crosshair,
+  Compass, Calculator, TimerIcon, Lasso, Camera, Film, ScanText, FileText, Disc,
+  Sliders, HelpCircle
+};
+
+const EMOJI_STICKERS = [
+  { id: 'star', label: 'Star', svg: '⭐' },
+  { id: 'check', label: 'Check', svg: '✅' },
+  { id: 'idea', label: 'Idea', svg: '💡' },
+  { id: 'trophy', label: 'Trophy', svg: '🏆' },
+  { id: 'rocket', label: 'Rocket', svg: '🚀' },
+  { id: 'heart', label: 'Heart', svg: '❤️' },
+  { id: 'fire', label: 'Fire', svg: '🔥' },
+  { id: 'clap', label: 'Clap', svg: '👏' },
+  { id: 'question', label: 'Question', svg: '❓' },
+  { id: 'pin', label: 'Pin', svg: '📌' },
+];
+
+const SCIENCE_STICKERS = [
+  { id: 'flask', name: 'Erlenmeyer Flask', color: '#14B8A6' },
+  { id: 'atom', name: 'Atom Model', color: '#6366F1' },
+  { id: 'planet', name: 'Saturn Planet', color: '#F59E0B' },
+  { id: 'dna', name: 'DNA Helix', color: '#EC4899' },
+  { id: 'magnet', name: 'Horseshoe Magnet', color: '#EF4444' },
+  { id: 'prism', name: 'Optical Prism', color: '#06B6D4' },
+  { id: 'battery', name: 'Cell Battery', color: '#10B981' },
+  { id: 'microscope', name: 'Microscope', color: '#8B5CF6' },
+];
+
+const SAMPLE_HISTORY_BOARDS = [
+  {
+    id: 'sample-1',
+    title: 'Pythagorean Theorem & Geometry',
+    updatedAt: 'Today, 10:30 AM',
+    pageCount: 2,
+    thumbnail: null,
+    pages: [
+      {
+        id: 'p1',
+        bgId: 'white',
+        patternId: 'grid',
+        layers: [{ id: 'l1', name: 'Layer 1', visible: true, locked: false }],
+        strokes: [
+          {
+            id: 's1', layerId: 'l1', type: 'shape', shape: 'triangle',
+            x1: 120, y1: 140, x2: 260, y2: 280, color: '#4F46E5', size: 4, fill: 'rgba(99,102,241,0.12)'
+          },
+          {
+            id: 's2', layerId: 'l1', type: 'pen', brushType: 'pen', color: '#0F172A', size: 4,
+            points: [{ x: 120, y: 260 }, { x: 140, y: 260 }, { x: 140, y: 280 }]
+          }
+        ],
+        objects: [
+          { id: 'o1', layerId: 'l1', type: 'formula', latex: 'a² + b² = c²', x: 130, y: 310, width: 180, height: 50, color: '#0F172A' },
+          { id: 'o2', layerId: 'l1', type: 'text', text: 'Right Triangle Proof', x: 110, y: 85, fontSize: 20, fontFamily: 'sans-serif', bold: true, italic: false, color: '#4F46E5' }
+        ]
+      },
+      {
+        id: 'p2',
+        bgId: 'cream',
+        patternId: 'lined',
+        layers: [{ id: 'l1', name: 'Layer 1', visible: true, locked: false }],
+        strokes: [],
+        objects: [
+          { id: 'o3', layerId: 'l1', type: 'text', text: 'Practice Problems:\n1. Find c when a=3, b=4\n2. Find b when a=5, c=13', x: 60, y: 90, fontSize: 18, fontFamily: 'sans-serif', bold: false, italic: false, color: '#1E293B' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'sample-2',
+    title: 'Organic Chemistry - Benzene Ring',
+    updatedAt: 'Yesterday',
+    pageCount: 1,
+    thumbnail: null,
+    pages: [
+      {
+        id: 'p1',
+        bgId: 'chalk',
+        patternId: 'dotted',
+        layers: [{ id: 'l1', name: 'Layer 1', visible: true, locked: false }],
+        strokes: [
+          {
+            id: 's1', layerId: 'l1', type: 'shape', shape: 'polygon',
+            x1: 140, y1: 140, x2: 260, y2: 260, color: '#2DD4BF', size: 4, fill: 'transparent'
+          },
+          {
+            id: 's2', layerId: 'l1', type: 'shape', shape: 'circle',
+            x1: 165, y1: 165, x2: 235, y2: 235, color: '#38BDF8', size: 3, fill: 'transparent'
+          }
+        ],
+        objects: [
+          { id: 'o1', layerId: 'l1', type: 'formula', latex: 'C₆H₆ (Aromatic)', x: 130, y: 290, width: 190, height: 48, color: '#F8FAFC' },
+          { id: 'o2', layerId: 'l1', type: 'scienceSticker', stickerId: 'flask', x: 280, y: 120, width: 70, height: 70, rotation: 0 }
+        ]
+      }
+    ]
+  }
+];
+
+const CURATED_WEB_IMAGES = [
+  { id: 'w1', title: 'Solar System Diagram', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Planets2013.svg/640px-Planets2013.svg.png' },
+  { id: 'w2', title: 'World Map Blank', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/World_map_-_low_resolution.svg/640px-World_map_-_low_resolution.svg.png' },
+  { id: 'w3', title: 'Human Heart Anatomy', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Diagram_of_the_human_heart_%28cropped%29.svg/480px-Diagram_of_the_human_heart_%28cropped%29.svg.png' },
+  { id: 'w4', title: 'Periodic Table', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Simple_Periodic_Table_Chart-en.svg/640px-Simple_Periodic_Table_Chart-en.svg.png' },
+];
+
+// ============================================================================
+// HELPER FUNCTIONS (SMART SHAPE RECOGNITION & SVG STICKERS)
+// ============================================================================
+
+function createBlankPage(id = `page-${Date.now()}`) {
+  return {
+    id,
+    bgId: 'white',
+    patternId: 'blank',
+    layers: [{ id: 'layer-1', name: 'Layer 1', visible: true, locked: false }],
+    strokes: [],
+    objects: [],
+  };
+}
+
+function recognizeSmartShape(points, color, size) {
+  if (!points || points.length < 6) return null;
+  const xs = points.map(p => p.x);
+  const ys = points.map(p => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const width = maxX - minX;
+  const height = maxY - minY;
+  if (width < 20 && height < 20) return null;
+
+  const start = points[0];
+  const end = points[points.length - 1];
+  const distStartEnd = Math.hypot(end.x - start.x, end.y - start.y);
+  const diagonal = Math.hypot(width, height);
+
+  // Total path length
+  let pathLen = 0;
+  for (let i = 1; i < points.length; i++) {
+    pathLen += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  }
+
+  // Straight line check
+  if (distStartEnd > diagonal * 0.82 && pathLen < distStartEnd * 1.18) {
+    return {
+      id: `smart-${Date.now()}`,
+      type: 'shape',
+      shape: 'line',
+      x1: start.x,
+      y1: start.y,
+      x2: end.x,
+      y2: end.y,
+      color,
+      size,
+      fill: 'transparent',
+    };
+  }
+
+  // Closed shape check
+  if (distStartEnd < diagonal * 0.32) {
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const rx = width / 2;
+    const ry = height / 2;
+    const radii = points.map(p => Math.hypot((p.x - cx) / (rx || 1), (p.y - cy) / (ry || 1)));
+    const avgR = radii.reduce((a, b) => a + b, 0) / radii.length;
+    const variance = radii.reduce((a, b) => a + Math.abs(b - avgR), 0) / radii.length;
+
+    if (variance < 0.16) {
+      return {
+        id: `smart-${Date.now()}`,
+        type: 'shape',
+        shape: 'circle',
+        x1: minX,
+        y1: minY,
+        x2: maxX,
+        y2: maxY,
+        color,
+        size,
+        fill: 'transparent',
+      };
+    }
+
+    // Check top-heavy vs rectangle (Triangle vs Rectangle)
+    const topPoints = points.filter(p => p.y < minY + height * 0.35);
+    const topXs = topPoints.map(p => p.x);
+    const topSpread = topXs.length ? (Math.max(...topXs) - Math.min(...topXs)) : width;
+    if (topSpread < width * 0.45) {
+      return {
+        id: `smart-${Date.now()}`,
+        type: 'shape',
+        shape: 'triangle',
+        x1: minX,
+        y1: minY,
+        x2: maxX,
+        y2: maxY,
+        color,
+        size,
+        fill: 'transparent',
+      };
+    }
+
+    return {
+      id: `smart-${Date.now()}`,
+      type: 'shape',
+      shape: 'rect',
+      x1: minX,
+      y1: minY,
+      x2: maxX,
+      y2: maxY,
+      color,
+      size,
+      fill: 'transparent',
+    };
+  }
+
+  return null;
+}
+
+const ScienceStickerSVG = ({ id, size = 48 }) => {
+  switch (id) {
+    case 'flask':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <path d="M24 10H40M27 10V22L14 48C12.8 50.4 14.5 53 17.2 53H46.8C49.5 53 51.2 50.4 50 48L37 22V10" stroke="#0D9488" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+          <path d="M18 41H46L49 48C49.6 49.5 48.5 51 46.8 51H17.2C15.5 51 14.4 49.5 15 48L18 41Z" fill="#2DD4BF" fillOpacity="0.55"/>
+          <circle cx="28" cy="45" r="2.5" fill="#0F766E"/>
+          <circle cx="36" cy="47" r="2" fill="#0F766E"/>
+        </svg>
+      );
+    case 'atom':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="5" fill="#4F46E5"/>
+          <ellipse cx="32" cy="32" rx="24" ry="9" transform="rotate(30 32 32)" stroke="#6366F1" strokeWidth="2.5"/>
+          <ellipse cx="32" cy="32" rx="24" ry="9" transform="rotate(150 32 32)" stroke="#6366F1" strokeWidth="2.5"/>
+          <ellipse cx="32" cy="32" rx="24" ry="9" transform="rotate(90 32 32)" stroke="#818CF8" strokeWidth="2.5"/>
+        </svg>
+      );
+    case 'planet':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="14" fill="#F59E0B"/>
+          <ellipse cx="32" cy="32" rx="27" ry="7" transform="rotate(-22 32 32)" stroke="#D97706" strokeWidth="3"/>
+        </svg>
+      );
+    case 'dna':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <path d="M20 10C20 24 44 24 44 38C44 46 36 52 24 54" stroke="#EC4899" strokeWidth="3.2" strokeLinecap="round"/>
+          <path d="M44 10C44 24 20 24 20 38C20 46 28 52 40 54" stroke="#8B5CF6" strokeWidth="3.2" strokeLinecap="round"/>
+          <line x1="23" y1="16" x2="41" y2="16" stroke="#F472B6" strokeWidth="2.5"/>
+          <line x1="24" y1="32" x2="40" y2="32" stroke="#F472B6" strokeWidth="2.5"/>
+          <line x1="23" y1="46" x2="41" y2="46" stroke="#F472B6" strokeWidth="2.5"/>
+        </svg>
+      );
+    case 'magnet':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <path d="M18 14V34C18 42.8 24.3 50 32 50C39.7 50 46 42.8 46 34V14H37V34C37 37.9 34.8 41 32 41C29.2 41 27 37.9 27 34V14H18Z" fill="#EF4444" stroke="#B91C1C" strokeWidth="2.5"/>
+          <rect x="18" y="14" width="9" height="8" fill="#E2E8F0"/>
+          <rect x="37" y="14" width="9" height="8" fill="#E2E8F0"/>
+        </svg>
+      );
+    case 'prism':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <polygon points="32,12 12,50 52,50" fill="#CFFAFE" stroke="#0891B2" strokeWidth="3"/>
+          <line x1="4" y1="34" x2="22" y2="31" stroke="#64748B" strokeWidth="2.5"/>
+          <line x1="42" y1="31" x2="60" y2="25" stroke="#EF4444" strokeWidth="2"/>
+          <line x1="43" y1="34" x2="60" y2="34" stroke="#10B981" strokeWidth="2"/>
+          <line x1="44" y1="37" x2="60" y2="43" stroke="#3B82F6" strokeWidth="2"/>
+        </svg>
+      );
+    case 'battery':
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <rect x="18" y="16" width="28" height="38" rx="4" fill="#D1FAE5" stroke="#059669" strokeWidth="3"/>
+          <rect x="26" y="10" width="12" height="6" rx="1.5" fill="#059669"/>
+          <path d="M32 24V32M28 28H36M28 44H36" stroke="#047857" strokeWidth="3" strokeLinecap="round"/>
+        </svg>
+      );
+    default:
+      return (
+        <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+          <path d="M28 14L36 22L24 34L16 26L28 14Z" fill="#DDD6FE" stroke="#7C3AED" strokeWidth="3"/>
+          <path d="M34 26C42 28 46 36 44 46H20" stroke="#7C3AED" strokeWidth="3" strokeLinecap="round"/>
+          <line x1="16" y1="50" x2="48" y2="50" stroke="#5B21B6" strokeWidth="4" strokeLinecap="round"/>
+        </svg>
+      );
+  }
+};
+
+// ============================================================================
+// MAIN APPLICATION COMPONENT
+// ============================================================================
+
+export default function App() {
+  // Navigation & Global App State
+  const [screen, setScreen] = useState('home'); // 'home' | 'canvas' | 'live' | 'settings'
+  const [language, setLanguage] = useState('en');
+  const [darkThemeHome, setDarkThemeHome] = useState(true);
+  const [autoSave, setAutoSave] = useState(true);
+  const [toast, setToast] = useState(null);
+
+  // Account State
+  const [account, setAccount] = useState({ signedIn: true, email: 'h***y@gmail.com', name: 'Harshita Y.' });
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
+  // History Boards (persisted in localStorage)
+  const [boards, setBoards] = useState(() => {
+    try {
+      const saved = localStorage.getItem('inkspace_boards_v1');
+      return saved ? JSON.parse(saved) : SAMPLE_HISTORY_BOARDS;
+    } catch {
+      return SAMPLE_HISTORY_BOARDS;
+    }
+  });
+
+  // Toolbar Customization State (persisted in localStorage)
+  const [toolsConfig, setToolsConfig] = useState(() => {
+    try {
+      const saved = localStorage.getItem('inkspace_toolbar_v1');
+      return saved ? JSON.parse(saved) : DEFAULT_TOOLS;
+    } catch {
+      return DEFAULT_TOOLS;
+    }
+  });
+
+  // Active Board & Multi-Page State
+  const [activeBoardId, setActiveBoardId] = useState(null);
+  const [boardTitle, setBoardTitle] = useState('Untitled Board');
+  const [pages, setPages] = useState([createBlankPage('page-1')]);
+  const [currentPageIdx, setCurrentPageIdx] = useState(0);
+  const [undoStack, setUndoStack] = useState([]);
+  const [redoStack, setRedoStack] = useState([]);
+
+  // Canvas Viewport (Infinite Pan & Zoom)
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+
+  // Active Tool & Brush Settings
+  const [activeTool, setActiveTool] = useState('brush');
+  const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
+  const [brushType, setBrushType] = useState('pen');
+  const [brushColor, setBrushColor] = useState('#0F17
